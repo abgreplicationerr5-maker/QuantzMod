@@ -111,36 +111,29 @@ totem, highway yaw lock and travel calculators.
 ### Real in-game screenshots (Minecraft 26.4.1)
 
 These screenshots were not drawn or mocked. They were captured from the real dev client
-(`./gradlew runClient`, Fabric Loader 0.20.1) running Minecraft 26.4.1 with QuantzMod loaded
-in a singleplayer world. The virtual machine had no GPU, so the game rendered through Mesa
-lavapipe (software Vulkan) on a 1920x1080 virtual X display; the game window was 854x480 at
-about 4 FPS. Each image is the game window cropped from the 1920x1080 screen capture (854x480, GUI scale 2).
-The PNG files are in `docs/screenshots/` in the local project folder; they are not committed to
-GitHub. The list below names them.
+(`./gradlew runClient`, Fabric Loader 0.20.1) running Minecraft 26.4.1 with QuantzMod loaded:
+01-16 are the UI session and 17-21 the module test in a singleplayer world, and 22-25 are the
+Player Aura test on a local dedicated 26.4.1 server with a second player (see below). The
+virtual machine had no GPU, so the game rendered through Mesa lavapipe (software Vulkan) on a
+1920x1080 virtual X display; the game window was 854x480 at about 4 FPS. Each image is the
+game window cropped from the 1920x1080 screen capture (854x480, GUI scale 2). The PNG files
+are in `docs/screenshots/` in the repository and are shown below.
 
-| File | What it shows |
+| Screenshot | Screenshot |
 | --- | --- |
-| `docs/screenshots/01_title.png` | Title screen, `Minecraft 26.4.1 (Modded)` |
-| `docs/screenshots/02_world_select.png` | Singleplayer world list |
-| `docs/screenshots/03_ingame_hud.png` | In a world: QuantzMod watermark and XYZ readout (top left) with the vanilla hotbar |
-| `docs/screenshots/04_menu_visual.png` | Click GUI, VISUAL tab, new layout |
-| `docs/screenshots/05_menu_hover.png` | Hover on a card: footer shows `Player Highlighter · OFF` |
-| `docs/screenshots/06_menu_hud.png` | HUD tab, Coordinates and FPS on (tinted cards, lit toggles) |
-| `docs/screenshots/07_menu_items.png` | ITEMS tab |
-| `docs/screenshots/08_menu_world.png` | WORLD tab (1 / 7 pages), hover on the next-page button |
-| `docs/screenshots/09_menu_alerts.png` | ALERTS tab, Durability card on |
-| `docs/screenshots/10_menu_auto.png` | AUTO tab |
-| `docs/screenshots/11_menu_travel.png` | TRAVEL tab |
-| `docs/screenshots/12_menu_search_all_tabs.png` | Global search: `aura` typed, `4 results in all tabs`, AUTO tag on each result while VISUAL is open |
-| `docs/screenshots/13_menu_settings_gold.png` | SETTINGS tab on the 854x480 window: all rows plus diagnostics fit, Gold accent selected |
-| `docs/screenshots/14_menu_settings_rainbow.png` | SETTINGS tab with the Rainbow accent |
-| `docs/screenshots/15_ingame_hud_fps.png` | Back in the world: HUD shows `4 FPS`, watermark uses the Rainbow accent |
-| `docs/screenshots/16_death_screen.png` | Death screen while a zombie killed the idle player; the HUD still draws |
-| `docs/screenshots/17_live_refill_on.png` | Live test: search `firework`, `Refill: Firework Rockets` switched on |
-| `docs/screenshots/18_live_refill_done.png` | Live test: after the refill, hotbar slot 1 shows 64 rockets |
-| `docs/screenshots/19_live_auto_eat.png` | Live test: Auto Eat holds cooked beef moved from slot 22 to the held slot |
-| `docs/screenshots/20_live_auto_gapple.png` | Live test: at 3.5 hearts, eating the enchanted golden apple with its effect icons |
-| `docs/screenshots/21_live_mob_aura.png` | Live test: Mob Aura killed the zombie, diamond sword picked, advancement shown |
+| **01_title.png**<br>Title screen, `Minecraft 26.4.1 (Modded)`<br>![01_title](docs/screenshots/01_title.png) | **02_world_select.png**<br>Singleplayer world list<br>![02_world_select](docs/screenshots/02_world_select.png) |
+| **03_ingame_hud.png**<br>In a world: QuantzMod watermark and XYZ readout (top left) with the vanilla hotbar<br>![03_ingame_hud](docs/screenshots/03_ingame_hud.png) | **04_menu_visual.png**<br>Click GUI, VISUAL tab, new layout<br>![04_menu_visual](docs/screenshots/04_menu_visual.png) |
+| **05_menu_hover.png**<br>Hover on a card: footer shows `Player Highlighter · OFF`<br>![05_menu_hover](docs/screenshots/05_menu_hover.png) | **06_menu_hud.png**<br>HUD tab, Coordinates and FPS on (tinted cards, lit toggles)<br>![06_menu_hud](docs/screenshots/06_menu_hud.png) |
+| **07_menu_items.png**<br>ITEMS tab<br>![07_menu_items](docs/screenshots/07_menu_items.png) | **08_menu_world.png**<br>WORLD tab (1 / 7 pages), hover on the next-page button<br>![08_menu_world](docs/screenshots/08_menu_world.png) |
+| **09_menu_alerts.png**<br>ALERTS tab, Durability card on<br>![09_menu_alerts](docs/screenshots/09_menu_alerts.png) | **10_menu_auto.png**<br>AUTO tab<br>![10_menu_auto](docs/screenshots/10_menu_auto.png) |
+| **11_menu_travel.png**<br>TRAVEL tab<br>![11_menu_travel](docs/screenshots/11_menu_travel.png) | **12_menu_search_all_tabs.png**<br>Global search: `aura` typed, `4 results in all tabs`, AUTO tag on each result while VISUAL is open<br>![12_menu_search_all_tabs](docs/screenshots/12_menu_search_all_tabs.png) |
+| **13_menu_settings_gold.png**<br>SETTINGS tab on the 854x480 window: all rows plus diagnostics fit, Gold accent selected<br>![13_menu_settings_gold](docs/screenshots/13_menu_settings_gold.png) | **14_menu_settings_rainbow.png**<br>SETTINGS tab with the Rainbow accent<br>![14_menu_settings_rainbow](docs/screenshots/14_menu_settings_rainbow.png) |
+| **15_ingame_hud_fps.png**<br>Back in the world: HUD shows `4 FPS`, watermark uses the Rainbow accent<br>![15_ingame_hud_fps](docs/screenshots/15_ingame_hud_fps.png) | **16_death_screen.png**<br>Death screen while a zombie killed the idle player; the HUD still draws<br>![16_death_screen](docs/screenshots/16_death_screen.png) |
+| **17_live_refill_on.png**<br>Live test: search `firework`, `Refill: Firework Rockets` switched on<br>![17_live_refill_on](docs/screenshots/17_live_refill_on.png) | **18_live_refill_done.png**<br>Live test: after the refill, hotbar slot 1 shows 64 rockets<br>![18_live_refill_done](docs/screenshots/18_live_refill_done.png) |
+| **19_live_auto_eat.png**<br>Live test: Auto Eat holds cooked beef moved from slot 22 to the held slot<br>![19_live_auto_eat](docs/screenshots/19_live_auto_eat.png) | **20_live_auto_gapple.png**<br>Live test: at 3.5 hearts, eating the enchanted golden apple with its effect icons<br>![20_live_auto_gapple](docs/screenshots/20_live_auto_gapple.png) |
+| **21_live_mob_aura.png**<br>Live test: Mob Aura killed the zombie, diamond sword picked, advancement shown<br>![21_live_mob_aura](docs/screenshots/21_live_mob_aura.png) | **22_live_player_aura_hit.png**<br>Player Aura test: the hit lands on Player124 (red, knocked back); Pick Weapon has moved the hotbar selection to the diamond sword<br>![22_live_player_aura_hit](docs/screenshots/22_live_player_aura_hit.png) |
+| **23_live_player_aura_victim.png**<br>Player Aura test, victim view (Player124): Player892 mid-swing and the health bar down to 7 hearts<br>![23_live_player_aura_victim](docs/screenshots/23_live_player_aura_victim.png) | **24_live_player_aura_after.png**<br>Player Aura test: Player124 about 2 blocks away right after the hit; the diamond sword is held and selected<br>![24_live_player_aura_after](docs/screenshots/24_live_player_aura_after.png) |
+| **25_live_player_aura_friend.png**<br>Player Aura test: `Added friend Player124`, the friend stands in front and takes no damage<br>![25_live_player_aura_friend](docs/screenshots/25_live_player_aura_friend.png) | |
 
 ### Live test in Minecraft 26.4.1 (real game)
 
@@ -164,8 +157,39 @@ Notes from the test:
   its hit box overlapped the wall block by 0.3, so it took suffocation damage. With the mob
   placed clear of the wall, it took no damage behind the wall. This was a test setup error,
   not a mod bug.
-- `Player Aura` was not tested in the live game because it needs a second player. It uses the
-  same reach and line-of-sight code as Mob Aura, which was tested live.
+- `Player Aura` was tested later with a second player on a local dedicated 26.4.1 server; see
+  the next section.
+
+### Player Aura test with a second player (local 26.4.1 server)
+
+Setup: a vanilla 26.4.1 dedicated server on this machine (`online-mode=false`, superflat
+world, difficulty Peaceful, PvP on) and two dev clients (`./gradlew runClient`) joined to it:
+Player892 with QuantzMod (`PLAYER_AURA` and `PLAYER_WEAPON` on, Debug Logging on) and Player124
+with only `WATERMARK` on. Player892 held a wooden sword in hotbar slot 1 (selected) and a
+diamond sword in slot 2. The victim was moved with `/tp Player124 Player892` and the server
+console was asked for `data get entity ... Health` and `data get entity ... SelectedItemSlot`.
+
+| Check | Setup | What happened |
+| --- | --- | --- |
+| Out of reach (player) | Player124 stood 16 blocks away | Health stayed 20.0. The debug line of Player892 showed `players=1`: the other player was visible but not attacked. |
+| Hit on a real player | Player124 teleported to 1.7 blocks in front of Player892; both idle | Health of Player124 fell from 20.0 to 14.0 in about 1 s. The hit frame shows the victim red and in the air (knockback), and the victim's view shows Player892 swinging with the health bar at 7 hearts. |
+| Pick Weapon | Slot 1 wooden sword selected, slot 2 diamond sword | `SelectedItemSlot` changed from 0 to 1 on the first attack; the hotbar highlight and the held item moved to the diamond sword. The first hit still did the lower wooden sword damage (20.0 -> 17.0, about 3); the next hit did about 6. |
+| Reach after knockback | Same pair, no further teleport | The knockback moved Player124 from 1.7 to 3.7 blocks away (another run: 4.8 blocks). Past the 3.0 attack reach the attacks stopped and health stayed at 20.0 (Peaceful regeneration filled it back from 17.0). |
+| Friend skip | Pressed `N` on Player892: chat `Added friend Player124`, config `friends=Player124`; Player124 teleported to 1.7 blocks in front | Health stayed 20.0 for 3.3 s; no attack. |
+| Friend removed | Pressed `N` again: `friends=` empty; Player124 teleported to 1.7 blocks in front | Attacks came back: 20.0 -> 17.0 (1 s) -> 13.0 (2 s), then regeneration to 16.0 (3 s). |
+
+Notes from this test:
+
+- The dedicated server started with `white-list=true` and night fell; slimes killed both idle
+  players before the test. The server was set to Peaceful with `/difficulty peaceful` and the
+  test was repeated. This was a test setup issue, not a mod bug.
+- `pauseOnLostFocus` was set to `false` in both clients. With any screen open (pause menu),
+  Player Aura does nothing by design (`screenOpen()` check); the default option opens the pause
+  menu when the window loses focus.
+- The hits did a little less damage than the weapon attribute (diamond sword shows Attack
+  Damage 7.0, hits did about 6). The software-rendered clients ran slowly and the server saw
+  the attack strength a little below 1.0. The mod attacks only when the client says the attack
+  is ready.
 
 ### Build workarounds in this version
 
@@ -240,7 +264,8 @@ and build log as workflow artifacts.
   enchanted-gapple priority, aura reach and line of sight, weapon choice) was checked with the
   Java smoke harness against a fake game: all checks pass, 171 modules, no error logs. Most of
   it was then exercised in the live 26.4.1 world; see "Live test in Minecraft 26.4.1" above.
-  `Player Aura` needs a second player and was not tested live.
+  `Player Aura` and `Player Aura: Pick Weapon` were then tested with a second player on a
+  local dedicated 26.4.1 server; see "Player Aura test with a second player" above.
 - The GitHub Actions `build` workflow passed all 7 matrix jobs (1.21.11, 26.1, 26.1.2, 26.2,
   26.3, 26.4, 26.4.1) for this update on `main`.
 - Only 26.4.1 was run in-game. The 1.21.11 / 26.1 / 26.1.2 / 26.2 / 26.3 / 26.4 folders were

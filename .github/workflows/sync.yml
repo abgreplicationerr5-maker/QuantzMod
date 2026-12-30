@@ -1,24 +1,27 @@
 name: sync
 on:
   workflow_dispatch:
-permissions:
-  contents: write
 jobs:
   sync:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Apply batch 3 tarball
+      - name: Fetch payload
         run: |
-          set -e
-          curl -fsSL "https://tmpfiles.org/dl/wYePwUiznR01/qm-sync.tar.gz" -o /tmp/qm-sync.tar.gz
-          ls -la /tmp/qm-sync.tar.gz
-          tar -xzf /tmp/qm-sync.tar.gz -C .
-          rm -f .github/workflows/sync.yml
+          set -euo pipefail
+          curl -fsSL -o /tmp/payload.tar.gz "https://tmpfiles.org/dl/1798657691.f26a3f42214fe370/wYePwUiznR01/qm-sync.tar.gz"
+          ls -lh /tmp/payload.tar.gz
+          tar -xzf /tmp/payload.tar.gz -C .
+      - name: Commit
+        run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/sync.yml
           git add -A
           git commit -m "Anti-cheat bypass depth (batch 3): Strict/Relaxed mode, silent rotations, elytra/nofall/scaffold/surround/crystal/criticals/anti-kb upgrades"
-          git push origin HEAD:main
+          git push origin main

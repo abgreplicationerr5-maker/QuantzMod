@@ -5,7 +5,8 @@ import java.util.List;
 /** Everything the core needs from Minecraft. One implementation per version family. */
 public interface Game {
 	enum Kind { PLAYER, HOSTILE, PASSIVE, ITEM, OTHER }
-	enum Key { FORWARD, JUMP, SNEAK, SPRINT, ATTACK, USE }
+	enum Key { FORWARD, BACK, LEFT, RIGHT, JUMP, SNEAK, SPRINT, ATTACK, USE }
+	enum Face { DOWN, UP, NORTH, SOUTH, WEST, EAST }
 	record Ent(int id, String uuid, String name, String type, Kind kind, double x, double y, double z) {}
 	record Item(String id, int count, int left, int max, boolean food) {
 		public static final Item EMPTY = new Item("minecraft:air", 0, 0, 0, false);
@@ -18,6 +19,8 @@ public interface Game {
 	double x(); double y(); double z();
 	float yaw();
 	void setYaw(float yaw);
+	float pitch();
+	void setPitch(float pitch);
 	String dimension();
 	long worldTime();
 	float health();
@@ -27,6 +30,8 @@ public interface Game {
 	int ping();
 	List<Ent> entities();
 	List<Block> blockEntities(int chunkRadius);
+	/** Block id at a block position, for example "minecraft:obsidian" or "minecraft:air". */
+	String blockAt(int x, int y, int z);
 	int renderDistance();
 	/** 0-8 hotbar, 9-35 main, 36-39 armor, 40 offhand. */
 	Item item(int slot);
@@ -42,10 +47,39 @@ public interface Game {
 	boolean attackReady();
 	/** Real attack reach in blocks for the local player (vanilla survival: 3.0). */
 	double attackRange();
+	/** Real block interaction reach in blocks for the local player (vanilla survival: 4.5). */
+	double blockRange();
 	/** True when the local player can see the entity with this network id. */
 	boolean canSee(int entityId);
+	boolean alive(int entityId);
+	/** True when the 1x2x1 space above this block, where an End Crystal would spawn, has no entities. */
+	boolean crystalSpaceFree(int x, int y, int z);
 	void attack(int entityId);
+	/** Uses the main hand item, or the offhand item, on one face of a block. */
+	void useOn(int blockX, int blockY, int blockZ, Face face, boolean offhand);
+	boolean onGround();
+	boolean fallFlying();
+	void setVelocity(double x, double y, double z);
+	void setNoGravity(boolean noGravity);
 	void nightVision(boolean on);
 	int fov();
 	void setFov(int fov);
+	/** Projects a world point to GUI pixels: {x, y, depth}, or null when it is behind the camera. */
+	double[] toScreen(double x, double y, double z);
+	float fallDistance();
+	/** Sends the on-ground status packet that resets server side fall distance. */
+	void statusOnly();
+	double[] velocity();
+	float stepHeight();
+	void setStepHeight(float height);
+	/** True when the hotbar slot holds a block item. */
+	boolean blockItem(int slot);
+	/** Block position under the crosshair, or null. */
+	int[] targetBlock();
+	/** Block break speed of a hotbar slot on a block position, without changing the held slot. */
+	double breakSpeed(int slot, int x, int y, int z);
+	boolean disconnectScreen();
+	boolean reconnect();
+	void setNoClip(boolean on);
+	void teleportLocal(double x, double y, double z);
 }

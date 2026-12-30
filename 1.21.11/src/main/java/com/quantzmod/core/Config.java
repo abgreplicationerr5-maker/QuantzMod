@@ -6,10 +6,15 @@ import java.util.*;
 
 /** Plain .properties file, so there is nothing extra to depend on. */
 public final class Config {
-	public final Set<Module> enabled = EnumSet.of(Module.WATERMARK, Module.ZOOM, Module.DURABILITY, Module.COORDS);
+	public final Set<Module> enabled = EnumSet.of(Module.WATERMARK, Module.ZOOM, Module.DURABILITY);
 	public final Set<String> friends = new LinkedHashSet<>();
 	public final Map<String, String> points = new LinkedHashMap<>();
 	public int color = 0, disconnectHealth = 6, zoomFov = 30;
+	/** GLFW key code that toggles COORDS in game (F9 by default). */
+	public int coordsKey = 298, bindTrigger = 0, reconnectDelay = 5;
+	/** Per-module keybinds: module -> GLFW key code. Saved as bind.<MODULE_ID>=<KEY_CODE>. */
+	public final Map<Module, Integer> binds = new EnumMap<>(Module.class);
+	public double flightSpeed = 1.0, elytraSpeed = 1.8;
 	private final Path file;
 
 	public Config(Path file) {
@@ -29,6 +34,21 @@ public final class Config {
 			color = number(p, "color", color, 0, 7);
 			disconnectHealth = number(p, "disconnectHealth", disconnectHealth, 2, 18);
 			zoomFov = number(p, "zoomFov", zoomFov, 30, 60);
+			flightSpeed = decimal(p, "flightSpeed", flightSpeed, 0.1, 10.0);
+			elytraSpeed = decimal(p, "elytraSpeed", elytraSpeed, 0.1, 10.0);
+			coordsKey = Core.keyCode(p.getProperty("coordsKey", ""), coordsKey);
+			bindTrigger = number(p, "bindTrigger", bindTrigger, 0, 3);
+			reconnectDelay = number(p, "reconnectDelay", reconnectDelay, 1, 60);
+			for (String k : p.stringPropertyNames()) {
+				if (!k.startsWith("bind.")) continue;
+				try {
+					Module m = Module.valueOf(k.substring(5).trim());
+					int code = Integer.parseInt(p.getProperty(k).trim());
+					if (code > 0 && code < 1000) binds.put(m, code);
+				} catch (IllegalArgumentException ignored) {
+					// unknown module id or bad key code: skip this line
+				}
+			}
 		} catch (IOException | IllegalArgumentException e) {
 			Log.error("config load", e);
 		}
@@ -42,6 +62,15 @@ public final class Config {
 		}
 	}
 
+	private static double decimal(Properties p, String key, double fallback, double min, double max) {
+		try {
+			double v = Double.parseDouble(p.getProperty(key, "" + fallback).trim());
+			return Double.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+		} catch (NumberFormatException e) {
+			return fallback;
+		}
+	}
+
 	public void save() {
 		Properties p = new Properties();
 		p.setProperty("enabled", String.join(",", enabled.stream().map(Enum::name).toList()));
@@ -50,6 +79,12 @@ public final class Config {
 		p.setProperty("color", "" + color);
 		p.setProperty("disconnectHealth", "" + disconnectHealth);
 		p.setProperty("zoomFov", "" + zoomFov);
+		p.setProperty("flightSpeed", "" + flightSpeed);
+		p.setProperty("elytraSpeed", "" + elytraSpeed);
+		p.setProperty("coordsKey", Core.keyName(coordsKey));
+		p.setProperty("bindTrigger", "" + bindTrigger);
+		p.setProperty("reconnectDelay", "" + reconnectDelay);
+		for (Map.Entry<Module, Integer> e : binds.entrySet()) p.setProperty("bind." + e.getKey().name(), "" + e.getValue());
 		try (Writer w = Files.newBufferedWriter(file)) {
 			p.store(w, "QuantzMod");
 		} catch (IOException e) {

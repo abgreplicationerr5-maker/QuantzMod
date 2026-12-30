@@ -1,12 +1,12 @@
 # QuantzMod modules
 
-Total: **171 modules** (112 from the base project + 59 new in v2.0.0). Every module has working logic; there are no placeholder entries.
+Total: **192 modules** (112 from the base project + 80 new in v2.0.0). Every module has working logic; there are no placeholder entries.
 
 New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its current ON/OFF state, or use the search box.
 
 ## Module list
 
-### VISUAL (9)
+### VISUAL (14)
 
 - `PLAYER_GLOW` — Player Highlighter
 - `FRIEND_GLOW` — Friend Highlighter
@@ -17,10 +17,15 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `ZOOM` — Zoom (hold C)
 - `WATERMARK` — Watermark
 - `MODULE_LIST` — Module List
+- `TRACERS` — Tracers **NEW**: Draws a line from the screen center to every player within 128 blocks (green for friends, red for others). Players behind you get an edge marker.
+- `BREADCRUMBS` — Breadcrumbs **NEW**: Draws a trail of your last 400 positions (one point every 4 ticks) as an orange line in the world view.
+- `SHULKER_PEEK` — Shulker Peek **NEW**: While you hover a Shulker Box in an open container, draws a 27-slot preview grid of the box's contents next to the inventory.
+- `FREECAM` — Freecam **NEW**: Detaches your movement from your body: you fly through blocks (WASD, Jump/Sneak for up/down, Sprint is faster) with no gravity and your body stays put. Turning it off puts you back at your body.
+- `NO_RENDER` — No Render **NEW**: Hides the portal overlay, the nausea (confusion) overlay, camera overlays and the hurt view bob, and drops explosion, weather and thick smoke particles.
 
 ### HUD (25)
 
-- `COORDS` — Coordinates
+- `COORDS` — Coordinates (off by default; press F9 or the Coords key to toggle)
 - `NETHER_COORDS` — Nether Coords
 - `DIRECTION` — Direction
 - `SPAWN_DISTANCE` — Distance From 0,0
@@ -71,7 +76,7 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `GOLD_COUNT` — Gold Ingots
 - `WIND_COUNT` — Wind Charges
 
-### WORLD (38)
+### WORLD (40)
 
 - `PLAYER_FINDER` — Player Finder
 - `MOB_COUNT` — Entity Counts
@@ -111,6 +116,8 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `CHISELED_BOOKSHELF_FINDER` — Chiseled Bookshelves **NEW**: Finds chiseled bookshelves in loaded chunks with direction, distance and coordinates.
 - `POT_FINDER` — Decorated Pots **NEW**: Finds decorated pots in loaded chunks with direction, distance and coordinates.
 - `KITCHEN_FINDER` — Smokers & Blast Furnaces **NEW**: Finds smokers and blast furnaces in loaded chunks with direction, distance and coordinates.
+- `NEW_CHUNKS` — New Chunks **NEW**: Marks chunks whose packet has no block entities (a sign of freshly generated terrain) and draws them as a faint teal overlay within 80 blocks. Stores up to 4096 chunks.
+- `HOLE_ESP` — Hole ESP **NEW**: Scans a 13x13 area around you for 1x2 holes with an obsidian, ancient debris, crying obsidian or bedrock floor and four solid sides, and marks each one. Green = bedrock only, gold = obsidian only, red = mixed. Up to 64 holes.
 
 ### ALERTS (34)
 
@@ -149,7 +156,7 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `LOW_XP` — Low XP Bottles **NEW**: Alerts when fewer than 16 XP bottles are carried.
 - `OFFHAND_NO_TOTEM` — Offhand Totem Missing **NEW**: Alerts when a totem is carried but none is in the offhand.
 
-### AUTO (29)
+### AUTO (36)
 
 - `AUTO_TOTEM` — Auto Totem
 - `AUTO_EAT` — Auto Eat
@@ -180,8 +187,15 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `AUTO_REFILL_XP` — Refill: XP Bottles **NEW**: Fills an empty hotbar slot, or swaps a low XP bottle stack in the hotbar with a larger stack from the main inventory.
 - `AUTO_REFILL_ECHEST` — Refill: Ender Chests **NEW**: Fills an empty hotbar slot, or swaps a low ender chest stack in the hotbar with a larger stack from the main inventory.
 - `AUTO_REFILL_OBSIDIAN` — Refill: Obsidian **NEW**: Fills an empty hotbar slot, or swaps a low obsidian stack in the hotbar with a larger stack from the main inventory.
+- `CRYSTAL_AURA` — Crystal Aura **NEW**: Attacks End Crystals near non-friend players when the hit is strong for them and safe for you. With an End Crystal in the main hand or offhand it also places one on obsidian or bedrock next to a target.
+- `SURROUND` — Surround **NEW**: Moves obsidian into the hotbar and fills the four sides around your feet while you stand still. Turns off when you jump or leave the hole, and gives back your hotbar slot.
+- `AUTO_XP` — Auto XP **NEW**: Throws XP Bottles while worn armor is under 95% after one piece drops under 85%. Pulls bottles from the main inventory into an empty hotbar slot, and gives back the slot and view pitch when done.
+- `CRITICALS` — Criticals **NEW**: Before each melee attack on the ground, jumps so the hit lands as a critical strike. Skips water, ladders, vines, scaffolding, cobwebs, sneaking and elytra.
+- `AUTO_ARMOR` — Auto Armor **NEW**: Moves the best armor piece (netherite, diamond, iron, chainmail/turtle helmet, golden, leather) from the main inventory into an empty armor slot. Keeps an equipped elytra. One swap per tick.
+- `AUTO_TOOL` — Auto Tool **NEW**: While the attack key is held, selects the hotbar tool with the highest break speed for the block you look at, and restores your old slot when you let go.
+- `AUTO_RECONNECT` — Auto Reconnect **NEW**: On the disconnect screen, counts down the Reconnect Delay (default 5 s, set in SETTINGS) and joins the last server again. The countdown is drawn on the screen.
 
-### TRAVEL (14)
+### TRAVEL (21)
 
 - `ETA` — Waypoint ETA
 - `TRAVELLED` — Distance Travelled
@@ -197,10 +211,32 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `DEATH_BEARING` — Death Bearing **NEW**: Shows compass heading and degrees from you to your death point.
 - `AVG_SPEED` — Average Speed **NEW**: Shows total distance divided by session time in m/s.
 - `REGION_COORDS` — Region File **NEW**: Shows the region file coordinates (r.X.Z) for your position. Respects Hide Coordinates.
+- `FLIGHT` — Flight **NEW**: Creative-style flight: WASD and yaw at the Flight Speed setting (`flightSpeed`, default 1.0), Jump up, Sneak down, hover otherwise.
+- `ELYTRA_FLY` — Elytra Fly **NEW**: Elytra flight along the look direction without fireworks: Jump up, Sneak down, level otherwise. Speed setting `elytraSpeed` (default 1.8).
+- `NO_FALL` — No Fall **NEW**: While falling more than 2.5 blocks, tells the server you are on the ground, so fall damage does not start.
+- `ANTI_KB` — Anti Knockback **NEW**: Drops the server velocity packets aimed at you, so hits do not push you.
+- `JESUS` — Jesus / Water Walk **NEW**: Lets you walk on water: keeps you at the surface with forward speed. Jump rises; Sneak still sinks and swims normally.
+- `STEP` — Step **NEW**: Raises step height to 1.0 block while on (vanilla 0.6), so you walk up full blocks.
+- `SCAFFOLD` — Scaffold **NEW**: While moving in the air, places a hotbar block under your feet (obsidian, ender chest, netherrack first, then any block), then gives back your hotbar slot.
+
+## Keybinds
+
+- Every module can have its own keybind. Hover a module card and use the trigger to start binding: the footer shows `Press a key...  (Esc to clear)`.
+- The trigger is set in SETTINGS -> Keybind Trigger: Middle-Click (default), Right-Click, Shift + Left-Click, or Hover key (K).
+- Press any key to bind it. A bound card shows `[KEY]` next to its name and the footer shows it too (for example `Player Highlighter · OFF · [K]`).
+- Press Esc during binding to clear the key. Press the bound key in game (with no menu open) to toggle that module.
+- Keys are saved in `quantzmod.properties` as `bind.<MODULE_ID>=<key code>` (for example `bind.PLAYER_GLOW=80` for P). Key codes are normalized GLFW-style codes (A=65, K=75, F9=298, Esc=256). Minecraft 26.3 and newer read SDL scancodes, so the core translates them; the same binding works on every version.
+
+## Coordinates and F9
+
+- `COORDS` is **off by default** on a fresh config. The HUD shows only the modules you turn on.
+- Press **F9** (or the key set in SETTINGS -> Coords key) to toggle `COORDS` in game without opening the menu. The click GUI toggle and the keyboth log `COORDS enabled` / `COORDS disabled`.
+- F3 is not changed. `HIDE_COORDS` still masks the coordinates readout, and `REGION_COORDS` respects it.
+- SETTINGS has three new rows: **Keybind Trigger**, **Coords key** (click, then press a key to change it), and **Reconnect delay** (1 to 30 s, used by Auto Reconnect).
 
 ## New module details (v2.0.0)
 
-All 59 new modules and what they do:
+The 59 new modules from the first batch and what they do:
 
 - **In-Game Time** (`TIME_OF_DAY`, HUD): Shows the Minecraft day clock as HH:MM (day starts at 06:00).
 - **Daylight Countdown** (`DAYLIGHT_TIMER`, HUD): Counts down to night (tick 13000) or to day (tick 24000).
@@ -262,6 +298,30 @@ All 59 new modules and what they do:
 - **Average Speed** (`AVG_SPEED`, TRAVEL): Shows total distance divided by session time in m/s.
 - **Region File** (`REGION_COORDS`, TRAVEL): Shows the region file coordinates (r.X.Z) for your position. Respects Hide Coordinates.
 
+The 21 new modules in the latest update:
+
+- **Crystal Aura** (`CRYSTAL_AURA`, AUTO): Attacks End Crystals near non-friend players when the hit is strong for them and safe for you (self-damage stays under the cap and cannot kill you). With an End Crystal in the main hand or offhand it also places one on obsidian or bedrock next to a target.
+- **Surround** (`SURROUND`, AUTO): Stand still and it fills the four sides around your feet with obsidian (pulling obsidian into the hotbar if needed). It turns off when you jump or leave the hole, and gives back your hotbar slot.
+- **Auto XP** (`AUTO_XP`, AUTO): Throws XP Bottles while worn armor is under 95% after one piece drops under 85%. It looks straight down while throwing and gives back the hotbar slot and view pitch when done.
+- **Criticals** (`CRITICALS`, AUTO): Jumps before each melee attack on the ground so the hit lands as a critical strike. Skips water, ladders, vines, scaffolding, cobwebs, sneaking and elytra.
+- **Auto Armor** (`AUTO_ARMOR`, AUTO): Moves the best armor piece from the main inventory into an empty armor slot (netherite, diamond, iron, chainmail/turtle helmet, golden, leather). It keeps an equipped elytra and does one swap per tick.
+- **Auto Tool** (`AUTO_TOOL`, AUTO): While the attack key is held, selects the hotbar tool with the highest break speed for the targeted block, and restores your old slot when you let go.
+- **Auto Reconnect** (`AUTO_RECONNECT`, AUTO): On the disconnect screen, counts down the Reconnect Delay and joins the last server again. The countdown text is drawn on the screen.
+- **No Fall** (`NO_FALL`, TRAVEL): While falling more than 2.5 blocks, tells the server you are on the ground, so fall damage does not start.
+- **Anti Knockback** (`ANTI_KB`, TRAVEL): Drops the server velocity packets aimed at you, so hits do not push you.
+- **Jesus / Water Walk** (`JESUS`, TRAVEL): Lets you walk on water: keeps you at the surface with forward speed. Jump rises; Sneak still sinks and swims normally.
+- **Step** (`STEP`, TRAVEL): Raises step height to 1.0 block while on (vanilla 0.6), so you walk up full blocks.
+- **Scaffold** (`SCAFFOLD`, TRAVEL): While moving in the air, places a hotbar block under your feet (obsidian, ender chest, netherrack first, then any block), then gives back your hotbar slot.
+- **Flight** (`FLIGHT`, TRAVEL): Creative-style flight at the Flight Speed setting (`flightSpeed`, default 1.0): WASD and yaw, Jump up, Sneak down, hover otherwise.
+- **Elytra Fly** (`ELYTRA_FLY`, TRAVEL): Elytra flight along the look direction without fireworks at the Elytra Speed setting (`elytraSpeed`, default 1.8): Jump up, Sneak down, level otherwise.
+- **New Chunks** (`NEW_CHUNKS`, WORLD): Marks chunks whose packet has no block entities (a sign of freshly generated terrain) and draws them as a faint teal overlay within 80 blocks.
+- **Hole ESP** (`HOLE_ESP`, WORLD): Scans a 13x13 area around you for 1x2 holes with an obsidian, ancient debris, crying obsidian or bedrock floor and four solid sides, and marks each one (green = bedrock only, gold = obsidian only, red = mixed).
+- **Tracers** (`TRACERS`, VISUAL): Draws a line from the screen center to every player within 128 blocks (green for friends, red for others). Players behind you get an edge marker.
+- **Breadcrumbs** (`BREADCRUMBS`, VISUAL): Draws a trail of your last 400 positions (one point every 4 ticks) as an orange line in the world view.
+- **Shulker Peek** (`SHULKER_PEEK`, VISUAL): While you hover a Shulker Box in an open container, draws a 27-slot preview grid of the box's contents next to the inventory.
+- **Freecam** (`FREECAM`, VISUAL): Detaches your movement from your body: you fly through blocks with no gravity and your body stays put (movement packets are cancelled). Turning it off puts you back at your body.
+- **No Render** (`NO_RENDER`, VISUAL): Hides the portal overlay, the nausea overlay, camera overlays and the hurt view bob, and drops explosion, weather and thick smoke particles.
+
 ## Anarchy fixes (current build)
 
 - `PLAYER_AURA` and `MOB_AURA` use the real attack reach from the game (`entityInteractionRange`) and skip targets without line of sight. `MOB_AURA` still leaves endermen and piglins alone.
@@ -269,5 +329,9 @@ All 59 new modules and what they do:
 - All 7 refill modules fill an empty hotbar slot first, then swap the smallest matching hotbar stack with a larger stack from the main inventory. A full hotbar without the item is left alone.
 - `AUTO_EAT` picks safe food by saturation order (golden carrot, cooked beef, cooked porkchop, rabbit stew, cooked mutton, ...), skips chorus fruit, pufferfish, spider eye, poisonous potato, rotten flesh, raw chicken and suspicious stew, and pulls food from the main inventory into the held slot when the hotbar has none. Golden apples are left for `AUTO_GAPPLE`.
 - `AUTO_GAPPLE` uses an enchanted golden apple before a normal golden apple. If no golden apple is left and `AUTO_EAT` is on, it eats normal food instead.
-- `AUTO_TOTEM` does nothing in creative or spectator mode. Only one inventory swap runs per tick across `AUTO_TOTEM`, `HOTBAR_TOTEM`, `HOTBAR_REFILL`, the refill modules and `AUTO_EAT`.
-- Live check in Minecraft 26.4.1: refill on a full hotbar, Auto Eat (cooked beef over bread and chorus fruit), Auto Gapple (enchanted first), Auto Totem, and Mob Aura (reach, line of sight, weapon pick) all worked as described. `PLAYER_AURA` and `PLAYER_WEAPON` were then tested with a second player on a local 26.4.1 dedicated server: the hit landed, a friend in reach was skipped, and the attacks stopped when knockback pushed the target past the reach. Details and screenshots are in README.md.
+- `AUTO_TOTEM` does nothing in creative or spectator mode. Only one inventory swap runs per tick across `AUTO_TOTEM`, `HOTBAR_TOTEM`, `HOTBAR_REFILL`, the refill modules, `AUTO_EAT`, `AUTO_XP`, `SURROUND`, `AUTO_ARMOR` and `SCAFFOLD`.
+- `CRYSTAL_AURA` checks the estimated explosion damage for you and for non-friend players before it attacks or places a crystal; a hit that could kill you is skipped. Friends are never targeted.
+- `AUTO_XP`, `SURROUND`, `SCAFFOLD` and `FREECAM` restore what they changed (hotbar slot, view pitch, step height, no-clip) when they turn off.
+- `NO_FALL`, `ANTI_KB`, `FREECAM`, `SHULKER_PEEK`, `NO_RENDER` and `NEW_CHUNKS` use small client-side mixins. If a mixin does not match on a version, the module does nothing there; test on your version first.
+- Live check in Minecraft 26.4.1: refill on a full hotbar, Auto Eat (cooked beef over bread and chorus fruit), Auto Gapple (enchanted first), Auto Totem, and Mob Aura (reach, line of sight, weapon pick) all worked as described. `PLAYER_AURA` and `PLAYER_WEAPON` were then tested with a second player on a local 26.4.1 dedicated server: the hit landed, a friend in reach was skipped, and the attacks stopped when knockback pushed the target past the reach. `CRYSTAL_AURA` was watched placing a crystal on obsidian and hitting with it. Details and screenshots are in README.md.
+- Live check for the latest update (26.4.1): COORDS stays off on a fresh config; F9 turns it on and off (HUD shows `XYZ 9 -60 -19`); binding `PLAYER_GLOW` to `K` from the menu worked (`keybind: PLAYER_GLOW = K`, `bind.PLAYER_GLOW=75`), and `K` in game logged `PLAYER_GLOW enabled` and `PLAYER_GLOW disabled`; the trigger cycled through Shift + Left-Click, Hover key (K) and Middle-Click; the Coords key row captured `F10` and F10 toggled COORDS; Reconnect delay went 5 s -> 6 s -> 5 s; `FREECAM` on/off logged `freecam: on at 8 -60 -9` / `freecam: off at 8 -60 -9`. See README.md for the full list.

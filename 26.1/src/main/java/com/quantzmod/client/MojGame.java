@@ -4,11 +4,14 @@ import com.quantzmod.core.Game;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -18,6 +21,9 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +48,8 @@ public class MojGame implements Game {
 	public double z() { return me().getZ(); }
 	public float yaw() { return me().getYRot(); }
 	public void setYaw(float yaw) { me().setYRot(yaw); }
+	public float pitch() { return me().getXRot(); }
+	public void setPitch(float pitch) { me().setXRot(pitch); }
 	public String dimension() { return mc.level.dimension().identifier().getPath(); }
 	public long worldTime() { return mc.level.getGameTime(); }
 	public float health() { return me().getHealth(); }
@@ -83,6 +91,10 @@ public class MojGame implements Game {
 		return out;
 	}
 
+	public String blockAt(int x, int y, int z) {
+		return BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(new BlockPos(x, y, z)).getBlock()).toString();
+	}
+
 	public int renderDistance() { return mc.options.renderDistance().get(); }
 
 	public Item item(int slot) {
@@ -102,6 +114,9 @@ public class MojGame implements Game {
 	private KeyMapping mapping(Key key) {
 		return switch (key) {
 			case FORWARD -> mc.options.keyUp;
+			case BACK -> mc.options.keyDown;
+			case LEFT -> mc.options.keyLeft;
+			case RIGHT -> mc.options.keyRight;
 			case JUMP -> mc.options.keyJump;
 			case SNEAK -> mc.options.keyShift;
 			case SPRINT -> mc.options.keySprint;
@@ -126,14 +141,43 @@ public class MojGame implements Game {
 		Entity target = mc.level.getEntity(id);
 		if (target == null) return;
 		mc.gameMode.attack(me(), target);
-		me().swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+		me().swing(net.minecraft.world.InteractionHand.MAIN_HAND, false);
 	}
 
 	public double attackRange() { return me().entityInteractionRange(); }
+	public double blockRange() { return me().blockInteractionRange(); }
+
+	public void useOn(int bx, int by, int bz, Face face, boolean offhand) {
+		Direction dir = switch (face) {
+			case DOWN -> Direction.DOWN;
+			case UP -> Direction.UP;
+			case NORTH -> Direction.NORTH;
+			case SOUTH -> Direction.SOUTH;
+			case WEST -> Direction.WEST;
+			case EAST -> Direction.EAST;
+		};
+		BlockHitResult hit = new BlockHitResult(new Vec3(bx + 0.5 + dir.getStepX() * 0.5, by + 0.5 + dir.getStepY() * 0.5,
+				bz + 0.5 + dir.getStepZ() * 0.5), dir, new BlockPos(bx, by, bz), false);
+		mc.gameMode.useItemOn(me(), offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, hit);
+	}
+
+	public boolean onGround() { return me().onGround(); }
+	public boolean fallFlying() { return me().isFallFlying(); }
+	public void setVelocity(double x, double y, double z) { me().setDeltaMovement(x, y, z); }
+	public void setNoGravity(boolean noGravity) { me().setNoGravity(noGravity); }
 
 	public boolean canSee(int entityId) {
 		Entity target = mc.level.getEntity(entityId);
 		return target != null && me().hasLineOfSight(target);
+	}
+
+	public boolean alive(int entityId) {
+		Entity target = mc.level.getEntity(entityId);
+		return target != null && target.isAlive();
+	}
+
+	public boolean crystalSpaceFree(int x, int y, int z) {
+		return mc.level.getEntities((Entity) null, new AABB(x, y + 1, z, x + 1, y + 3, z + 1)).isEmpty();
 	}
 
 	public void nightVision(boolean on) {
@@ -147,4 +191,77 @@ public class MojGame implements Game {
 
 	public int fov() { return mc.options.fov().get(); }
 	public void setFov(int fov) { mc.options.fov().set(fov); }
+
+	// ---------------------------------------------------------------- batch 2 hooks
+
+	public double[] toScreen(double wx, double wy, double wz) {
+		Entity camEnt = mc.getCameraEntity() != null ? mc.getCameraEntity() : me();
+		Vec3 cam = camEnt.getEyePosition();
+		double dx = wx - cam.x, dy = wy - cam.y, dz = wz - cam.z;
+		double yaw = Math.toRadians(me().getYRot()), pitch = Math.toRadians(me().getXRot());
+		double sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+		double depth = dx * (-sin * cp) + dy * (-sp) + dz * (cos * cp);
+		if (depth <= 0.05) return null;
+		double right = dx * (-cos) + dz * (-sin);
+		double up = dx * (-sin * sp) + dy * cp + dz * (cos * sp);
+		double gh = mc.getWindow().getGuiScaledHeight(), gw = mc.getWindow().getGuiScaledWidth();
+		double focal = (gh / 2.0) / Math.tan(Math.toRadians(mc.options.fov().get()) / 2.0);
+		return new double[]{gw / 2.0 + right / depth * focal, gh / 2.0 - up / depth * focal, depth};
+	}
+
+	public float fallDistance() { return (float) me().fallDistance; }
+
+	public void statusOnly() {
+		if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.StatusOnly(true, me().horizontalCollision));
+		me().resetFallDistance();
+	}
+
+	public double[] velocity() {
+		Vec3 v = me().getDeltaMovement();
+		return new double[]{v.x, v.y, v.z};
+	}
+
+	public float stepHeight() { return (float) me().getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT); }
+
+	public void setStepHeight(float h) {
+		var inst = me().getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
+		if (inst != null) inst.setBaseValue(h);
+	}
+
+	public boolean blockItem(int slot) {
+		ItemStack s = me().getInventory().getItem(Math.max(0, Math.min(35, slot)));
+		return !s.isEmpty() && s.getItem() instanceof net.minecraft.world.item.BlockItem;
+	}
+
+	public int[] targetBlock() {
+		if (mc.hitResult instanceof BlockHitResult b && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+			BlockPos p = b.getBlockPos();
+			return new int[]{p.getX(), p.getY(), p.getZ()};
+		}
+		return null;
+	}
+
+	public double breakSpeed(int slot, int x, int y, int z) {
+		var inv = me().getInventory();
+		int old = inv.getSelectedSlot();
+		inv.setSelectedSlot(Math.max(0, Math.min(8, slot)));
+		float sp = me().getDestroySpeed(mc.level.getBlockState(new BlockPos(x, y, z)));
+		inv.setSelectedSlot(old);
+		return sp;
+	}
+
+	public boolean disconnectScreen() { return mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen; }
+
+	public boolean reconnect() {
+		if (QuantzModClient.lastAddress == null) return false;
+		net.minecraft.client.gui.screens.ConnectScreen.startConnecting(mc.screen, mc, QuantzModClient.lastAddress, QuantzModClient.lastServer, false, null);
+		return true;
+	}
+
+	public void setNoClip(boolean on) { me().noPhysics = on; }
+
+	public void teleportLocal(double x, double y, double z) {
+		me().setPos(x, y, z);
+		me().setDeltaMovement(0, 0, 0);
+	}
 }

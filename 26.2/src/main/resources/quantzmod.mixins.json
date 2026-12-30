@@ -11,6 +11,19 @@
 	"client": [
 		"MinecraftMixin",
 		"EntityMixin",
-		"EntityRendererMixin"
+		"EntityRendererMixin",
+		"BlacklistBypassMixin",
+		"AntiKnockbackMixin",
+		"CriticalsMixin",
+		"FreecamMixin",
+		"ChunkMixin",
+		"ChunkDataAccessor",
+		"ConnectMixin",
+		"NoRenderHudMixin",
+		"NoRenderRendererMixin",
+		"NoRenderParticlesMixin",
+		"ReconnectMixin",
+		"ContainerScreenInvoker",
+		"ShulkerPeekMixin"
 	]
 }

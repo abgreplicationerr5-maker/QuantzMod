@@ -16,6 +16,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.world.chunk.WorldChunk;
 
@@ -42,6 +48,8 @@ public class YarnGame implements Game {
 	public double z() { return me().getZ(); }
 	public float yaw() { return me().getYaw(); }
 	public void setYaw(float yaw) { me().setYaw(yaw); }
+	public float pitch() { return me().getPitch(); }
+	public void setPitch(float pitch) { me().setPitch(pitch); }
 	public String dimension() { return mc.world.getRegistryKey().getValue().getPath(); }
 	public long worldTime() { return mc.world.getTime(); }
 	public float health() { return me().getHealth(); }
@@ -83,6 +91,10 @@ public class YarnGame implements Game {
 		return out;
 	}
 
+	public String blockAt(int x, int y, int z) {
+		return Registries.BLOCK.getId(mc.world.getBlockState(new BlockPos(x, y, z)).getBlock()).toString();
+	}
+
 	public int renderDistance() { return mc.options.getViewDistance().getValue(); }
 
 	public Item item(int slot) {
@@ -102,6 +114,9 @@ public class YarnGame implements Game {
 	private KeyBinding mapping(Key key) {
 		return switch (key) {
 			case FORWARD -> mc.options.forwardKey;
+			case BACK -> mc.options.backKey;
+			case LEFT -> mc.options.leftKey;
+			case RIGHT -> mc.options.rightKey;
 			case JUMP -> mc.options.jumpKey;
 			case SNEAK -> mc.options.sneakKey;
 			case SPRINT -> mc.options.sprintKey;
@@ -130,10 +145,39 @@ public class YarnGame implements Game {
 	}
 
 	public double attackRange() { return me().getEntityInteractionRange(); }
+	public double blockRange() { return me().getBlockInteractionRange(); }
+
+	public void useOn(int bx, int by, int bz, Face face, boolean offhand) {
+		Direction dir = switch (face) {
+			case DOWN -> Direction.DOWN;
+			case UP -> Direction.UP;
+			case NORTH -> Direction.NORTH;
+			case SOUTH -> Direction.SOUTH;
+			case WEST -> Direction.WEST;
+			case EAST -> Direction.EAST;
+		};
+		BlockHitResult hit = new BlockHitResult(new Vec3d(bx + 0.5 + dir.getOffsetX() * 0.5, by + 0.5 + dir.getOffsetY() * 0.5,
+				bz + 0.5 + dir.getOffsetZ() * 0.5), dir, new BlockPos(bx, by, bz), false);
+		mc.interactionManager.interactBlock(me(), offhand ? Hand.OFF_HAND : Hand.MAIN_HAND, hit);
+	}
+
+	public boolean onGround() { return me().isOnGround(); }
+	public boolean fallFlying() { return me().isGliding(); }
+	public void setVelocity(double x, double y, double z) { me().setVelocity(x, y, z); }
+	public void setNoGravity(boolean noGravity) { me().setNoGravity(noGravity); }
 
 	public boolean canSee(int entityId) {
 		Entity target = mc.world.getEntityById(entityId);
 		return target != null && me().canSee(target);
+	}
+
+	public boolean alive(int entityId) {
+		Entity target = mc.world.getEntityById(entityId);
+		return target != null && target.isAlive();
+	}
+
+	public boolean crystalSpaceFree(int x, int y, int z) {
+		return mc.world.getOtherEntities(null, new Box(x, y + 1, z, x + 1, y + 3, z + 1)).isEmpty();
 	}
 
 	public void nightVision(boolean on) {
@@ -147,4 +191,77 @@ public class YarnGame implements Game {
 
 	public int fov() { return mc.options.getFov().getValue(); }
 	public void setFov(int fov) { mc.options.getFov().setValue(fov); }
+
+	// ---------------------------------------------------------------- batch 2 hooks
+
+	public double[] toScreen(double wx, double wy, double wz) {
+		Entity camEnt = mc.getCameraEntity() != null ? mc.getCameraEntity() : me();
+		Vec3d cam = camEnt.getEyePos();
+		double dx = wx - cam.x, dy = wy - cam.y, dz = wz - cam.z;
+		double yaw = Math.toRadians(me().getYaw()), pitch = Math.toRadians(me().getPitch());
+		double sin = Math.sin(yaw), cos = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+		double depth = dx * (-sin * cp) + dy * (-sp) + dz * (cos * cp);
+		if (depth <= 0.05) return null;
+		double right = dx * (-cos) + dz * (-sin);
+		double up = dx * (-sin * sp) + dy * cp + dz * (cos * sp);
+		double gh = mc.getWindow().getScaledHeight(), gw = mc.getWindow().getScaledWidth();
+		double focal = (gh / 2.0) / Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2.0);
+		return new double[]{gw / 2.0 + right / depth * focal, gh / 2.0 - up / depth * focal, depth};
+	}
+
+	public float fallDistance() { return (float) me().fallDistance; }
+
+	public void statusOnly() {
+		if (mc.getNetworkHandler() != null) mc.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.OnGroundOnly(true, me().horizontalCollision));
+		me().fallDistance = 0;
+	}
+
+	public double[] velocity() {
+		Vec3d v = me().getVelocity();
+		return new double[]{v.x, v.y, v.z};
+	}
+
+	public float stepHeight() { return (float) me().getAttributeValue(net.minecraft.entity.attribute.EntityAttributes.STEP_HEIGHT); }
+
+	public void setStepHeight(float h) {
+		var inst = me().getAttributeInstance(net.minecraft.entity.attribute.EntityAttributes.STEP_HEIGHT);
+		if (inst != null) inst.setBaseValue(h);
+	}
+
+	public boolean blockItem(int slot) {
+		ItemStack s = me().getInventory().getStack(Math.max(0, Math.min(35, slot)));
+		return !s.isEmpty() && s.getItem() instanceof net.minecraft.item.BlockItem;
+	}
+
+	public int[] targetBlock() {
+		if (mc.crosshairTarget instanceof BlockHitResult b && mc.crosshairTarget.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
+			BlockPos p = b.getBlockPos();
+			return new int[]{p.getX(), p.getY(), p.getZ()};
+		}
+		return null;
+	}
+
+	public double breakSpeed(int slot, int x, int y, int z) {
+		var inv = me().getInventory();
+		int old = inv.getSelectedSlot();
+		inv.setSelectedSlot(Math.max(0, Math.min(8, slot)));
+		float sp = me().getBlockBreakingSpeed(mc.world.getBlockState(new BlockPos(x, y, z)));
+		inv.setSelectedSlot(old);
+		return sp;
+	}
+
+	public boolean disconnectScreen() { return mc.currentScreen instanceof net.minecraft.client.gui.screen.DisconnectedScreen; }
+
+	public boolean reconnect() {
+		if (QuantzModClient.lastAddress == null) return false;
+		net.minecraft.client.gui.screen.multiplayer.ConnectScreen.connect(mc.currentScreen, mc, QuantzModClient.lastAddress, QuantzModClient.lastServer, false, null);
+		return true;
+	}
+
+	public void setNoClip(boolean on) { me().noClip = on; }
+
+	public void teleportLocal(double x, double y, double z) {
+		me().setPosition(x, y, z);
+		me().setVelocity(Vec3d.ZERO);
+	}
 }

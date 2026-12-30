@@ -27,6 +27,9 @@ public final class Menu {
 	private int winX, winY, winW, winH;
 	private String hovered = "";
 	private int hoveredColor;
+	private Module binding, hoverCard;
+	private boolean coordsBinding;
+	private int hoverX, hoverY, hoverW, hoverH, btn = 16;
 	public double mouseX, mouseY;
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {}
@@ -36,6 +39,7 @@ public final class Menu {
 	public void draw(Canvas c) {
 		hits.clear();
 		hovered = "";
+		hoverCard = null;
 		int sw = c.screenWidth(), sh = c.screenHeight();
 		winW = Math.min(Math.min(760, sw - 12), sw);
 		winH = Math.min(Math.min(470, sh - 12), sh);
@@ -214,7 +218,14 @@ public final class Menu {
 				boolean hov = inside(cx, cy, cardW, cardH);
 				int mcol = NAV_COLORS[m.tab.ordinal()];
 				if (hov) {
+					hoverCard = m;
+					hoverX = cx;
+					hoverY = cy;
+					hoverW = cardW;
+					hoverH = cardH;
 					hovered = m.label + (enabled ? "  ·  ON" : "  ·  OFF");
+					int boundNow = core.bound(m);
+					if (boundNow >= 0) hovered += "  ·  [" + Core.keyName(boundNow) + "]";
 					hoveredColor = enabled ? mcol : MUTED;
 				}
 				int fill = enabled ? mix(CARD, accent, hov ? 0.18 : 0.11) : (hov ? HOVER : CARD);
@@ -224,6 +235,13 @@ public final class Menu {
 				rrect(c, cx + 8, cy + cardH / 2 - 2, 5, 5, 2, enabled ? accent : 0xFF3E4560);
 				c.text(m.label, cx + 18, mid, enabled ? TEXT : MUTED);
 				int tx = cx + cardW - 29, ty = cy + (cardH - 10) / 2;
+				int boundKey = core.bound(m);
+				if (boundKey >= 0) {
+					String badge = "[" + Core.keyName(boundKey) + "]";
+					int lx = cx + 18 + c.width(m.label) + 5;
+					int limit = searching ? tx - 7 - c.width(m.tab.name()) - 4 : tx - 4;
+					if (lx + c.width(badge) <= limit) c.text(badge, lx, mid, enabled ? GOLD : MUTED);
+				}
 				if (searching) {
 					String tag = m.tab.name();
 					int tagW = c.width(tag);
@@ -239,7 +257,9 @@ public final class Menu {
 		// Footer: hovered module info, or the current hint
 		c.fill(winX + sbW + 1, footerY, winX + winW - 1, footerY + 1, LINE);
 		int fy = footerY + (footerH - 8) / 2;
-		if (!hovered.isEmpty() && c.width(hovered) <= contentW) {
+		if (binding != null) {
+			c.text("Press a key...  (Esc to clear)", contentX, fy, GOLD);
+		} else if (!hovered.isEmpty() && c.width(hovered) <= contentW) {
 			c.text(hovered, contentX, fy, hoveredColor);
 		} else {
 			String hint = settings ? "Changes save at once"
@@ -291,10 +311,10 @@ public final class Menu {
 	}
 
 	private void miniBtn(Canvas c, int x, int y, String label, boolean active, Runnable action) {
-		boolean hov = active && inside(x, y, 16, 16);
-		box(c, x, y, 16, 16, 5, hov ? HOVER : CARD, hov ? OUTLINE : BORDER);
-		c.text(label, x + (16 - c.width(label)) / 2, y + 4, active ? (hov ? TEXT : MUTED) : 0xFF3A3F55);
-		if (active) hit(x, y, 16, 16, action);
+		boolean hov = active && inside(x, y, btn, btn);
+		box(c, x, y, btn, btn, 5, hov ? HOVER : CARD, hov ? OUTLINE : BORDER);
+		c.text(label, x + (btn - c.width(label)) / 2, y + (btn - 8) / 2, active ? (hov ? TEXT : MUTED) : 0xFF3A3F55);
+		if (active) hit(x, y, btn, btn, action);
 	}
 
 	private void drawSettings(Canvas c, int x, int y, int w, int h, int accent) {
@@ -304,19 +324,21 @@ public final class Menu {
 		if (c.width("SETTINGS") + 8 + c.width(sub) <= w) c.text(sub, x + c.width("SETTINGS") + 8, y, DIM);
 		int top = y + 17;
 		int bottom = y + h;
-		boolean full = bottom - top >= 180;
-		int gap = full ? 4 : 3;
-		int accentH = full ? 40 : 32;
-		int rowH = full ? 30 : 24;
+		int avail = bottom - top;
+		boolean full = avail >= 323;
+		boolean tight = !full && avail < 242;
+		int gap = full ? 4 : (tight ? 0 : 3);
+		int accentH = full ? 40 : (tight ? 18 : 32);
+		int rowH = full ? 30 : (tight ? 14 : 24);
 		int cy = top;
-		int btn = 16;
+		btn = tight ? 12 : 16;
 		boolean narrow = w < 230;
 
 		// Accent color
 		box(c, x, cy, w, accentH, 6, CARD, BORDER);
-		c.text(narrow ? "Accent" : "Accent color", x + 10, cy + (full ? 8 : 5), TEXT);
-		c.text(Core.COLOR_NAMES[core.config.color], x + 10, cy + (full ? 21 : 16), MUTED);
-		int sw = full ? 15 : 12;
+		c.text(narrow ? "Accent" : "Accent color", x + 10, cy + (full ? 8 : tight ? (accentH - 8) / 2 : 5), TEXT);
+		if (!tight) c.text(Core.COLOR_NAMES[core.config.color], x + 10, cy + (full ? 21 : 16), MUTED);
+		int sw = full ? 15 : tight ? 10 : 12;
 		int sgap = full ? 4 : 3;
 		int total = 8 * sw + 7 * sgap;
 		int sx = x + w - total - 10, sy = cy + (accentH - sw) / 2;
@@ -383,6 +405,50 @@ public final class Menu {
 		hit(x, cy, w, rowH, () -> core.toggle(Module.DEBUG_LOG));
 		cy += rowH + gap;
 
+		// Keybind trigger
+		box(c, x, cy, w, rowH, 6, CARD, BORDER);
+		String tl = narrow ? "Trigger" : "Keybind Trigger";
+		c.text(tl, x + 10, cy + (rowH - 8) / 2, TEXT);
+		String tFull = Core.triggerName(core.config.bindTrigger, true);
+		String tv = Core.triggerName(core.config.bindTrigger, c.width(tFull) <= w - 10 - (8 + c.width(tl)) - 6);
+		c.text(tv, x + w - 10 - c.width(tv), cy + (rowH - 8) / 2, accent);
+		hit(x, cy, w, rowH, () -> {
+			core.config.bindTrigger = (core.config.bindTrigger + 1) % Core.TRIGGER_NAMES.length;
+			core.config.save();
+			Log.info("keybind trigger: " + Core.TRIGGER_NAMES[core.config.bindTrigger]);
+		});
+		cy += rowH + gap;
+
+		// Coordinates key
+		box(c, x, cy, w, rowH, 6, CARD, BORDER);
+		c.text("Coords key", x + 10, cy + (rowH - 8) / 2, TEXT);
+		String ck = fit(c, coordsBinding ? "Press a key..." : "[" + Core.keyName(core.config.coordsKey) + "]",
+				w - 10 - (8 + c.width("Coords key")) - 6);
+		c.text(ck, x + w - 10 - c.width(ck), cy + (rowH - 8) / 2, coordsBinding ? GOLD : accent);
+		hit(x, cy, w, rowH, () -> {
+			binding = null;
+			coordsBinding = true;
+		});
+		cy += rowH + gap;
+
+		// Reconnect delay
+		box(c, x, cy, w, rowH, 6, CARD, BORDER);
+		c.text(narrow ? "Reconnect" : "Reconnect delay", x + 10, cy + (rowH - 8) / 2, TEXT);
+		by = cy + (rowH - btn) / 2;
+		miniBtn(c, minusX, by, "-", core.config.reconnectDelay > 1, () -> {
+			core.config.reconnectDelay = Math.max(1, core.config.reconnectDelay - 1);
+			core.config.save();
+			Log.info("reconnect delay: " + core.config.reconnectDelay + "s");
+		});
+		String rd = core.config.reconnectDelay + " s";
+		c.text(rd, valX + (valW - c.width(rd)) / 2, cy + (rowH - 8) / 2, accent);
+		miniBtn(c, plusX, by, "+", core.config.reconnectDelay < 60, () -> {
+			core.config.reconnectDelay = Math.min(60, core.config.reconnectDelay + 1);
+			core.config.save();
+			Log.info("reconnect delay: " + core.config.reconnectDelay + "s");
+		});
+		cy += rowH + gap;
+
 		// Live diagnostics: a full card when there is room, two plain lines on small screens
 		int left = bottom - cy;
 		boolean hooksOk = Core.glowHookRan || Core.colorHookRan;
@@ -417,7 +483,53 @@ public final class Menu {
 		}
 	}
 
+	public boolean capturing() {
+		return binding != null || coordsBinding;
+	}
+
+	/** Raw key while the menu is open: captures key binds and the hover-key trigger (K). */
+	public boolean key(int keyCode) {
+		if (binding != null) {
+			if (keyCode == 256) core.unbind(binding);
+			else core.bind(binding, keyCode);
+			binding = null;
+			return true;
+		}
+		if (coordsBinding) {
+			coordsBinding = false;
+			if (keyCode != 256) {
+				core.config.coordsKey = keyCode;
+				core.config.save();
+				Log.info("coords key: " + Core.keyName(keyCode));
+			}
+			return true;
+		}
+		if (keyCode == 75 && hoverCard != null && core.config.bindTrigger == 3 && !searchFocused && !settings) {
+			binding = hoverCard;
+			return true;
+		}
+		return false;
+	}
+
+	/** Mouse button on a hovered module card. Returns true when the click started key binding mode. */
+	public boolean trigger(double mx, double my, int button, boolean shift) {
+		if (capturing()) return true;
+		if (hoverCard == null || mx < hoverX || mx >= hoverX + hoverW || my < hoverY || my >= hoverY + hoverH) return false;
+		int t = core.config.bindTrigger;
+		if (!((t == 0 && button == 2) || (t == 1 && button == 1) || (t == 2 && button == 0 && shift))) return false;
+		binding = hoverCard;
+		Log.debug("bind mode: " + hoverCard.name());
+		return true;
+	}
+
+	private static String fit(Canvas c, String s, int maxW) {
+		if (c.width(s) <= maxW) return s;
+		while (s.length() > 1 && c.width(s + "..") > maxW) s = s.substring(0, s.length() - 1);
+		return s + "..";
+	}
+
 	public void click(int sw, int sh, double mx, double my) {
+		if (capturing()) return;
 		mouseX = mx;
 		mouseY = my;
 		if (mx < winX || mx >= winX + winW || my < winY || my >= winY + winH) {
@@ -441,7 +553,7 @@ public final class Menu {
 	}
 
 	public boolean typeChar(char ch) {
-		if (!searchFocused || settings) return false;
+		if (!searchFocused || settings || capturing()) return false;
 		if (!(Character.isLetterOrDigit(ch) || ch == ' ' || ch == '-' || ch == '_' || ch == '.')) return false;
 		if (query.length() >= 28) return true;
 		query += Character.toLowerCase(ch);
@@ -460,6 +572,14 @@ public final class Menu {
 
 	/** First Escape clears search, the next one lets the screen close. */
 	public boolean escape() {
+		if (binding != null) {
+			binding = null;
+			return true;
+		}
+		if (coordsBinding) {
+			coordsBinding = false;
+			return true;
+		}
 		if (searchFocused || !query.isEmpty()) {
 			searchFocused = false;
 			if (!query.isEmpty()) {

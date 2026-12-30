@@ -17,6 +17,9 @@ import net.minecraft.client.Minecraft;
 public class QuantzModClient implements ClientModInitializer {
 	public static Core core;
 	public static KeyMapping menuKey, zoomKey, waypointKey, friendKey;
+	public static net.minecraft.client.multiplayer.resolver.ServerAddress lastAddress;
+	public static net.minecraft.client.multiplayer.ServerData lastServer;
+	private static final java.util.Set<Integer> downKeys = new java.util.HashSet<>();
 
 	private static KeyMapping key(String name, int code, KeyMapping.Category category) {
 		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.quantzmod." + name, InputConstants.Type.KEYBOARD, code, category));
@@ -43,6 +46,19 @@ public class QuantzModClient implements ClientModInitializer {
 				while (friendKey.consumeClick()) core.toggleFriend();
 				core.zooming = zoomKey.isDown();
 				core.swimming = mc.player != null && mc.player.isInWater();
+				// Coords key (F9 by default) and per-module keybinds: edge-triggered
+				java.util.Set<Integer> now = new java.util.HashSet<>();
+				if (mc.gui.screen() == null && mc.player != null) {
+					now.add(core.config.coordsKey);
+					now.addAll(core.config.binds.values());
+					now.removeIf(code -> !InputConstants.isKeyDown(com.quantzmod.core.Core.toSdl(code)));
+				}
+				for (int code : now) if (!downKeys.contains(code)) {
+					if (code == core.config.coordsKey) core.toggle(com.quantzmod.core.Module.COORDS);
+					else core.pressBound(code);
+				}
+				downKeys.clear();
+				downKeys.addAll(now);
 				core.tick();
 			} catch (Throwable t) {
 				Log.error("tick", t);

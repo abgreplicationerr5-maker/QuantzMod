@@ -21,6 +21,7 @@ public final class Hud {
 		x = 4;
 		y = 4;
 		try {
+			core.overlays(canvas);
 			info();
 			items();
 			world();

@@ -98,7 +98,16 @@ public enum Module {
 	AUTO_REFILL_OBSIDIAN(Tab.AUTO,"Refill: Obsidian"),
 	WAYPOINT_DISTANCE(Tab.TRAVEL,"Waypoint Distance"), WAYPOINT_DY(Tab.TRAVEL,"Waypoint Height Diff"),
 	DEATH_DISTANCE(Tab.TRAVEL,"Death Distance"), WAYPOINT_BEARING(Tab.TRAVEL,"Waypoint Bearing"),
-	DEATH_BEARING(Tab.TRAVEL,"Death Bearing"), AVG_SPEED(Tab.TRAVEL,"Average Speed"), REGION_COORDS(Tab.TRAVEL,"Region File");
+	DEATH_BEARING(Tab.TRAVEL,"Death Bearing"), AVG_SPEED(Tab.TRAVEL,"Average Speed"), REGION_COORDS(Tab.TRAVEL,"Region File"),
+	CRYSTAL_AURA(Tab.AUTO,"Crystal Aura"), SURROUND(Tab.AUTO,"Surround"), AUTO_XP(Tab.AUTO,"Auto XP"),
+	FLIGHT(Tab.TRAVEL,"Flight"), ELYTRA_FLY(Tab.TRAVEL,"Elytra Fly"),
+	NO_FALL(Tab.TRAVEL,"No Fall"), ANTI_KB(Tab.TRAVEL,"Anti Knockback"), JESUS(Tab.TRAVEL,"Jesus / Water Walk"),
+	STEP(Tab.TRAVEL,"Step"), SCAFFOLD(Tab.TRAVEL,"Scaffold"),
+	CRITICALS(Tab.AUTO,"Criticals"), AUTO_ARMOR(Tab.AUTO,"Auto Armor"), AUTO_TOOL(Tab.AUTO,"Auto Tool"),
+	AUTO_RECONNECT(Tab.AUTO,"Auto Reconnect"),
+	NEW_CHUNKS(Tab.WORLD,"New Chunks"), HOLE_ESP(Tab.WORLD,"Hole ESP"),
+	TRACERS(Tab.VISUAL,"Tracers"), BREADCRUMBS(Tab.VISUAL,"Breadcrumbs"), SHULKER_PEEK(Tab.VISUAL,"Shulker Peek"),
+	FREECAM(Tab.VISUAL,"Freecam"), NO_RENDER(Tab.VISUAL,"No Render");
 
 	public enum Tab { VISUAL, HUD, ITEMS, WORLD, ALERTS, AUTO, TRAVEL }
 	public final Tab tab;

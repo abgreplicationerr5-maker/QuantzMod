@@ -12,6 +12,18 @@
 		"MinecraftMixin",
 		"EntityMixin",
 		"EntityRendererMixin",
+		"BlacklistBypassMixin",
+		"AntiKnockbackMixin",
+		"CriticalsMixin",
+		"FreecamMixin",
+		"ChunkMixin",
+		"ChunkDataAccessor",
+		"ConnectMixin",
+		"NoRenderHudMixin",
+		"NoRenderRendererMixin",
+		"NoRenderParticlesMixin",
+		"ReconnectMixin",
+		"ShulkerPeekMixin",
 		"WorldRendererMixin"
 	]
 }

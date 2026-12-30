@@ -43,9 +43,15 @@ public class MenuScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubled);
-		menu.click(width, height, event.x(), event.y());
-		return true;
+		menu.mouseX = event.x();
+		menu.mouseY = event.y();
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			if (menu.trigger(event.x(), event.y(), 0, event.hasShiftDown())) return true;
+			menu.click(width, height, event.x(), event.y());
+			return true;
+		}
+		if (menu.trigger(event.x(), event.y(), event.button(), event.hasShiftDown())) return true;
+		return super.mouseClicked(event, doubled);
 	}
 
 	@Override
@@ -58,6 +64,7 @@ public class MenuScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (menu.capturing()) return true;
 		int cp = event.codepoint();
 		if (cp >= 0 && cp <= 0xFFFF && menu.typeChar((char) cp)) return true;
 		return super.charTyped(event);
@@ -65,6 +72,7 @@ public class MenuScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (menu.key(com.quantzmod.core.Core.fromSdl(event.key()))) return true;
 		if (QuantzModClient.menuKey.matches(event)) {
 			onClose();
 			return true;

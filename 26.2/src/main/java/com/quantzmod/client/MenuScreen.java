@@ -3,7 +3,6 @@ package com.quantzmod.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.quantzmod.core.Menu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -26,18 +25,6 @@ public class MenuScreen extends Screen {
 	}
 
 	@Override
-	public void added() {
-		super.added();
-		Minecraft.getInstance().textInputManager().startTextInput();
-	}
-
-	@Override
-	public void removed() {
-		Minecraft.getInstance().textInputManager().stopTextInput();
-		super.removed();
-	}
-
-	@Override
 	public void mouseMoved(double x, double y) {
 		menu.mouseX = x;
 		menu.mouseY = y;
@@ -45,9 +32,16 @@ public class MenuScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubled);
-		menu.click(width, height, event.x(), event.y());
-		return true;
+		menu.mouseX = event.x();
+		menu.mouseY = event.y();
+		boolean shift = (event.modifiers() & 1) != 0;
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			if (menu.trigger(event.x(), event.y(), 0, shift)) return true;
+			menu.click(width, height, event.x(), event.y());
+			return true;
+		}
+		if (menu.trigger(event.x(), event.y(), event.button(), shift)) return true;
+		return super.mouseClicked(event, doubled);
 	}
 
 	@Override
@@ -60,6 +54,7 @@ public class MenuScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (menu.capturing()) return true;
 		int cp = event.codepoint();
 		if (cp >= 0 && cp <= 0xFFFF && menu.typeChar((char) cp)) return true;
 		return super.charTyped(event);
@@ -67,6 +62,7 @@ public class MenuScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (menu.key(event.key())) return true;
 		if (QuantzModClient.menuKey.matches(event)) {
 			onClose();
 			return true;
@@ -75,7 +71,4 @@ public class MenuScreen extends Screen {
 		if (event.key() == InputConstants.KEY_ESCAPE && menu.escape()) return true;
 		return super.keyPressed(event);
 	}
-
-	@Override
-	public boolean isPauseScreen() { return false; }
 }

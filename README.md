@@ -1,11 +1,58 @@
 # QuantzMod v2.0.0
 
 QuantzMod is a client-side Fabric utility mod for anarchy servers and singleplayer worlds.
-This version keeps the supplied QuantzMod base layout and improves it with a new menu and
-**59 new working modules**. Total: **171 modules** (112 from the base + 59 new). No placeholder
-modules. The full list is in [MODULES.md](MODULES.md).
+This version keeps the supplied QuantzMod base layout and improves it with a new menu,
+**80 new working modules**, per-module keybinds and a Coordinates quick toggle. Total:
+**192 modules** (112 from the base + 80 new). No placeholder modules. The full list is in
+[MODULES.md](MODULES.md).
 
-## UI and anarchy update (current build)
+## Latest update (current build)
+
+### 21 more working modules
+
+- **AUTO (7)**: `Crystal Aura` (attacks End Crystals near non-friend players when the hit is
+  strong for them and safe for you, and places a crystal on obsidian or bedrock when you hold
+  one), `Surround` (fills the four sides around your feet with obsidian while you stand still),
+  `Auto XP` (throws XP Bottles while worn armor is under 95%), `Criticals` (jumps before each
+  melee hit), `Auto Armor` (moves the best armor piece into an empty armor slot, keeps an
+  equipped elytra), `Auto Tool` (selects the fastest hotbar tool for the block you mine) and
+  `Auto Reconnect` (counts down the Reconnect Delay on the disconnect screen, then joins the
+  last server again).
+- **TRAVEL (7)**: `Flight` (creative-style flight, speed from `flightSpeed`), `Elytra Fly`
+  (elytra flight without fireworks, speed from `elytraSpeed`), `No Fall`, `Anti Knockback`,
+  `Jesus / Water Walk`, `Step` (1.0 block step height) and `Scaffold` (places hotbar blocks under
+  your feet while you move in the air).
+- **VISUAL (5)**: `Tracers` (lines to players within 128 blocks), `Breadcrumbs` (orange trail of
+  your last 400 positions), `Shulker Peek` (27-slot preview of the hovered Shulker Box in an open
+  container), `Freecam` (fly through blocks with your body left behind; movement packets are
+  cancelled) and `No Render` (hides portal, nausea, camera overlays and hurt bob, drops
+  explosion, weather and smoke particles).
+- **WORLD (2)**: `New Chunks` (marks chunks whose packet has no block entities and draws them
+  within 80 blocks) and `Hole ESP` (marks obsidian/bedrock holes in a 13x13 area around you;
+  green = bedrock, gold = obsidian, red = mixed).
+
+### Per-module keybinds
+
+- Hover a module card and use the trigger to bind a key: the footer shows
+  `Press a key...  (Esc to clear)`. Press any key to bind it, Esc to clear it.
+- The trigger is set in SETTINGS -> **Keybind Trigger**: Middle-Click (default), Right-Click,
+  Shift + Left-Click, or Hover key (K).
+- A bound card shows `[KEY]` next to its name; the footer shows it too
+  (`Player Highlighter · OFF · [K]`). Press the bound key in game to toggle that module.
+- Keys are saved in `quantzmod.properties` as `bind.<MODULE_ID>=<key code>` (for example
+  `bind.PLAYER_GLOW=80`). Key codes are normalized GLFW-style codes; the core translates them
+  for Minecraft 26.3+ (SDL scancodes), so one binding works on all 7 versions.
+
+### Coordinates off by default, F9 toggle
+
+- `COORDS` is **off by default** on a fresh config; the HUD shows only what you turn on.
+- Press **F9** (or the key in SETTINGS -> **Coords key**) in game to toggle `COORDS` without
+  opening the menu. The click GUI toggle and F3 behave as before. `HIDE_COORDS` still masks the
+  readout.
+- SETTINGS has three new rows: **Keybind Trigger**, **Coords key** (click, then press a key) and
+  **Reconnect delay** (1 to 30 s, default 5 s).
+
+## UI and anarchy update
 
 ### UI rework
 
@@ -54,7 +101,7 @@ Each folder is a standalone Gradle project.
 
 ## What is new in v2.0.0
 
-### 59 new real modules
+### 59 new real modules (first batch)
 
 - **AUTO (9)**: `Player Aura` (hits the nearest non-friend player inside the real attack reach
   when the attack is ready and the target is in line of sight), `Player Aura: Pick Weapon` (best
@@ -93,11 +140,12 @@ totem, highway yaw lock and travel calculators.
   result toggles that module. Backspace deletes, Esc clears the search first and closes on the
   next press. Wheel or the `<` / `>` buttons flip pages; the pager only shows when needed.
 - Module cards with on/off toggle switches. Click a card to toggle it; the change is saved at once.
-- The footer shows the hovered module and its state (`Player Highlighter · OFF`).
+- The footer shows the hovered module and its state (`Player Highlighter · OFF`), a bound key
+  (`Player Highlighter · OFF · [K]`) or the keybind prompt (`Press a key...  (Esc to clear)`).
 - SETTINGS tab: accent color (8 swatches), disconnect health threshold, zoom FOV, debug logging
-  toggle, and live diagnostics (glow hook status, waypoint and friend counts). On small windows
-  the rows become compact and the diagnostics become two plain lines, so nothing overlaps the
-  footer.
+  toggle, Keybind Trigger, Coords key, Reconnect delay (1 to 30 s), and live diagnostics (glow
+  hook status, waypoint and friend counts). On small windows the rows become compact and the
+  diagnostics become two plain lines, so nothing overlaps the footer.
 
 ### Clearer debug logs
 
@@ -112,8 +160,10 @@ totem, highway yaw lock and travel calculators.
 
 These screenshots were not drawn or mocked. They were captured from the real dev client
 (`./gradlew runClient`, Fabric Loader 0.20.1) running Minecraft 26.4.1 with QuantzMod loaded:
-01-16 are the UI session and 17-21 the module test in a singleplayer world, and 22-25 are the
-Player Aura test on a local dedicated 26.4.1 server with a second player (see below). The
+01-16 are the UI session and 17-21 the module test in a singleplayer world, 22-25 are the
+Player Aura test on a local dedicated 26.4.1 server with a second player (see below), and
+26-32 are the Crystal Aura hit and the latest update on a 26.4.1 client joined to the local
+server: F9 coordinates, keybinding, SETTINGS, search and the fresh default HUD. The
 virtual machine had no GPU, so the game rendered through Mesa lavapipe (software Vulkan) on a
 1920x1080 virtual X display; the game window was 854x480 at about 4 FPS. Each image is the
 game window cropped from the 1920x1080 screen capture (854x480, GUI scale 2). The PNG files
@@ -133,7 +183,10 @@ are in `docs/screenshots/` in the repository and are shown below.
 | **19_live_auto_eat.png**<br>Live test: Auto Eat holds cooked beef moved from slot 22 to the held slot<br>![19_live_auto_eat](docs/screenshots/19_live_auto_eat.png) | **20_live_auto_gapple.png**<br>Live test: at 3.5 hearts, eating the enchanted golden apple with its effect icons<br>![20_live_auto_gapple](docs/screenshots/20_live_auto_gapple.png) |
 | **21_live_mob_aura.png**<br>Live test: Mob Aura killed the zombie, diamond sword picked, advancement shown<br>![21_live_mob_aura](docs/screenshots/21_live_mob_aura.png) | **22_live_player_aura_hit.png**<br>Player Aura test: the hit lands on Player124 (red, knocked back); Pick Weapon has moved the hotbar selection to the diamond sword<br>![22_live_player_aura_hit](docs/screenshots/22_live_player_aura_hit.png) |
 | **23_live_player_aura_victim.png**<br>Player Aura test, victim view (Player124): Player892 mid-swing and the health bar down to 7 hearts<br>![23_live_player_aura_victim](docs/screenshots/23_live_player_aura_victim.png) | **24_live_player_aura_after.png**<br>Player Aura test: Player124 about 2 blocks away right after the hit; the diamond sword is held and selected<br>![24_live_player_aura_after](docs/screenshots/24_live_player_aura_after.png) |
-| **25_live_player_aura_friend.png**<br>Player Aura test: `Added friend Player124`, the friend stands in front and takes no damage<br>![25_live_player_aura_friend](docs/screenshots/25_live_player_aura_friend.png) | |
+| **25_live_player_aura_friend.png**<br>Player Aura test: `Added friend Player124`, the friend stands in front and takes no damage<br>![25_live_player_aura_friend](docs/screenshots/25_live_player_aura_friend.png) | **26_live_crystal_aura.png**<br>Crystal Aura: an End Crystal placed on obsidian next to the target, selected in the hotbar<br>![26_live_crystal_aura](docs/screenshots/26_live_crystal_aura.png) |
+| **27_live_keybind_prompt.png**<br>Middle-click on a card: footer shows `Press a key...  (Esc to clear)`<br>![27_live_keybind_prompt](docs/screenshots/27_live_keybind_prompt.png) | **28_live_keybind_badge.png**<br>After pressing K: `Player Highlighter [K]` badge and footer `Player Highlighter · OFF · [K]`<br>![28_live_keybind_badge](docs/screenshots/28_live_keybind_badge.png) |
+| **29_live_settings_batch2.png**<br>SETTINGS: Keybind Trigger `Hover key (K)`, Coords key `[F9]`, Reconnect delay `- 5 s +`<br>![29_live_settings_batch2](docs/screenshots/29_live_settings_batch2.png) | **30_live_search_hole_esp.png**<br>Global search `hole`: `Hole ESP` result with its WORLD tag, switched ON (WORLD 1/40)<br>![30_live_search_hole_esp](docs/screenshots/30_live_search_hole_esp.png) |
+| **31_live_f9_coords.png**<br>After pressing F9 in game: the HUD shows `XYZ 9 -60 -19` next to the watermark<br>![31_live_f9_coords](docs/screenshots/31_live_f9_coords.png) | **32_live_fresh_default_hud.png**<br>Fresh config: only the `QuantzMod` watermark, no XYZ readout (COORDS off by default)<br>![32_live_fresh_default_hud](docs/screenshots/32_live_fresh_default_hud.png) |
 
 ### Live test in Minecraft 26.4.1 (real game)
 
@@ -191,6 +244,36 @@ Notes from this test:
   the attack strength a little below 1.0. The mod attacks only when the client says the attack
   is ready.
 
+### Latest update live check in Minecraft 26.4.1 (real game)
+
+A dev client (`./gradlew runClient`) was joined to the local 26.4.1 dedicated server with a
+fresh config file, a 192-module build and Debug Logging on. What happened:
+
+| Check | What happened |
+| --- | --- |
+| Fresh config defaults | Log: `loaded 192 modules, enabled: [ZOOM, WATERMARK, DURABILITY]`. The HUD showed only the watermark, no XYZ (screenshot 32). Config: `coordsKey=F9`, `bindTrigger=0`, `reconnectDelay=5`. |
+| Menu count | The menu showed 192 modules over the 7 tabs (14 + 25 + 22 + 40 + 34 + 36 + 21), SETTINGS rows included Keybind Trigger `Middle-Click`, Coords key `[F9]` and Reconnect delay `- 5 s +`. |
+| F9 toggle | F9 key press in game: log `COORDS enabled`, HUD showed `XYZ 9 -60 -19` (screenshot 31). Second F9: log `COORDS disabled`, XYZ gone. |
+| Keybind from menu | Middle-click on the `Player Highlighter` card: footer showed `Press a key...  (Esc to clear)` (screenshot 27). Pressing `K`: log `keybind: PLAYER_GLOW = K`, card showed `Player Highlighter [K]` and the footer `Player Highlighter · OFF · [K]` (screenshot 28), config `bind.PLAYER_GLOW=75`. |
+| Bound key in game | Menu closed, `K` pressed twice: log `PLAYER_GLOW enabled`, then `PLAYER_GLOW disabled`. |
+| Keybind trigger cycle | Clicked the Keybind Trigger row in SETTINGS: logs `keybind trigger: Shift + Left-Click`, `keybind trigger: Hover key (K)`, `keybind trigger: Middle-Click` (config `bindTrigger=0`). Screenshot 29 shows `Hover key (K)`. |
+| Coords key capture | Clicked the Coords key row and pressed `F10`: log `coords key: F10`, config `coordsKey=F10`. Menu closed, F10: log `COORDS enabled`. With F9 restored (`coords key: F9`), F9 logged `COORDS disabled`. |
+| Reconnect delay | Clicked `+` then `-` on the Reconnect delay row: logs `reconnect delay: 6s`, `reconnect delay: 5s` (config `reconnectDelay=5`). |
+| Freecam | `FREECAM` switched on from the search box: log `freecam: on at 8 -60 -9`. Switched off: log `freecam: off at 8 -60 -9`. |
+| New modules from search | Search `hole` -> `Hole ESP` result with the WORLD tag, clicked it: log `HOLE_ESP enabled` (screenshot 30), WORLD counter `1/40`. Search `tracers` -> `TRACERS enabled`. |
+
+Notes from this check:
+
+- Not tested live in this session: the full behavior of `Crystal Aura`, `Surround`, `Auto XP`,
+  `Criticals`, `Auto Armor`, `Auto Tool`, `Auto Reconnect`, `No Fall`, `Anti Knockback`,
+  `Jesus`, `Step`, `Scaffold`, `Flight`, `Elytra Fly`, `New Chunks`, `Breadcrumbs`,
+  `Shulker Peek` and `No Render` beyond switching on (`Tracers`, `Hole ESP`) and the
+  `Freecam` on/off logs. Their logic is covered by the Java smoke harness; see
+  "Verification and limits".
+- The earlier dev client build (before the SDL key fix) did not react to F9; 26.4.1 reads SDL
+  scancodes, so the core now translates key codes (`Core.toSdl` / `Core.fromSdl`). After the
+  fix F9, F10 and the bound keys worked in the real client.
+
 ### Build workarounds in this version
 
 - 26.3 / 26.4 / 26.4.1: the `EntityRenderer.shouldRender` mixin hook now takes
@@ -206,8 +289,11 @@ Notes from this test:
 - 26.3: uses `InputConstants.Type.KEYBOARD` for key mappings and the three-argument swing call.
 - 26.1 / 26.1.2 / 26.2 / 26.3: `MenuScreen` uses the older
   `extractRenderState(graphics, mouseX, mouseY, delta)` signature. 26.4+ uses the one-argument one.
-- 26.3 and 26.4 key input uses SDL key codes (`InputConstants.KEY_BACKSPACE` / `KEY_ESCAPE`);
-  1.21.11 uses GLFW key codes. Both shells forward typing and wheel events to the shared menu.
+- 26.3, 26.4 and 26.4.1 key input uses SDL scancodes (`InputConstants.KEY_BACKSPACE` /
+  `KEY_ESCAPE`, `KEY_A=4`, `KEY_K=14`, `KEY_F9=66`); 26.1, 26.1.2, 26.2 and 1.21.11 use GLFW key
+  codes (`A=65`, `K=75`, `F9=298`). Both shells forward typing and wheel events to the shared
+  menu. The core keeps bindings in GLFW-style codes and translates them for SDL versions
+  (`Core.toSdl` / `Core.fromSdl`), so the same `bind.<MODULE>=<code>` entry works everywhere.
 - Loom version pinned to `1.20.2`; mod version bumped to `2.0.0`; metadata updated.
 - GitHub Actions workflow uses `set -o pipefail`, so a compile failure now fails the job instead
   of being hidden by `tee`.
@@ -222,9 +308,13 @@ Notes from this test:
 ## Keys
 
 - **Right Alt**: open/close the QuantzMod menu.
+- **F9**: toggle the Coordinates module in game (key set in SETTINGS -> Coords key).
 - **C** (hold): zoom while the Zoom module is on.
 - **B**: set waypoint (Waypoints module must be on).
 - **N**: add/remove the nearest player from your friend list.
+- **Module keys**: bind any key to any module card (trigger set in SETTINGS -> Keybind Trigger:
+  Middle-Click, Right-Click, Shift + Left-Click or Hover key K). Press the bound key in game to
+  toggle that module.
 
 Config file: `.minecraft/config/quantzmod.properties`.
 
@@ -251,23 +341,28 @@ and build log as workflow artifacts.
 
 ## Verification and limits
 
-- All 7 version folders were built with Gradle in this workspace (`./gradlew build`, jars created).
+- All 7 version folders were built with Gradle in this workspace (`./gradlew build`, all 7
+  `BUILD SUCCESSFUL`, jars created).
+- The Java smoke harness against a fake game passes with 192 modules (`SMOKE OK: modules=192`),
+  covering all 16 new modules, keybind bind/unbind/trigger/press, the Coords key, COORDS off by
+  default, HIDE_COORDS masking, the SDL key-code translation and the 7 reload modules.
 - Minecraft 26.4.1 was started for real with `./gradlew runClient` and QuantzMod loaded
-  (`[QuantzMod] loaded 171 modules`, `[QuantzMod] client ready on 26.4.1`). The latest session
-  confirmed the reworked UI: all 7 tabs, the SETTINGS tab with every row and both diagnostic
-  lines visible at 854x480, Gold and Rainbow accent changes, enabled cards for Coordinates, FPS
-  and Durability, hover text in the footer, the pager, and global search (`aura` -> 4 results
-  with the AUTO tag). SETTINGS showed `outline OK` for the glow hook in the world. The earlier
-  session confirmed HUD drawing, the FPS readout and the HUD on the death screen. See
-  `docs/screenshots/`.
+  (`[QuantzMod] loaded 192 modules`, `[QuantzMod] client ready on 26.4.1`). Sessions confirmed
+  the reworked UI (all 7 tabs, SETTINGS with every row and both diagnostic lines at 854x480,
+  accent changes, hover text, pager, global search) and the latest update: fresh-config
+  defaults, F9 coordinates toggle, keybind flow (prompt, badge, saved key, in-game toggle),
+  trigger cycling, Coords key capture, Reconnect delay buttons, Freecam on/off and the menu
+  showing 192 modules. See `docs/screenshots/` and "Latest update live check" above.
+  `Crystal Aura` was watched placing a crystal on obsidian in an earlier live session
+  (screenshot 26).
 - The new module logic (refill on a full hotbar, safe-food Auto Eat from the inventory,
   enchanted-gapple priority, aura reach and line of sight, weapon choice) was checked with the
-  Java smoke harness against a fake game: all checks pass, 171 modules, no error logs. Most of
+  Java smoke harness against a fake game: all checks pass, 192 modules, no error logs. Most of
   it was then exercised in the live 26.4.1 world; see "Live test in Minecraft 26.4.1" above.
   `Player Aura` and `Player Aura: Pick Weapon` were then tested with a second player on a
   local dedicated 26.4.1 server; see "Player Aura test with a second player" above.
-- The GitHub Actions `build` workflow passed all 7 matrix jobs (1.21.11, 26.1, 26.1.2, 26.2,
-  26.3, 26.4, 26.4.1) for this update on `main`.
+- On GitHub, the `build` workflow runs the same 7-version matrix for each push to `main`; open
+  the Actions tab and the latest `build` run to see the result for this commit.
 - Only 26.4.1 was run in-game. The 1.21.11 / 26.1 / 26.1.2 / 26.2 / 26.3 / 26.4 folders were
   compiled and statically checked against their Minecraft jars, but not launched in a game
   session here. Test them in a local world first and keep backups.

@@ -325,14 +325,21 @@ public final class Menu {
 		int top = y + 17;
 		int bottom = y + h;
 		int avail = bottom - top;
+		int rows = 9;
 		boolean full = avail >= 323;
-		boolean tight = !full && avail < 242;
-		int gap = full ? 4 : (tight ? 0 : 3);
-		int accentH = full ? 40 : (tight ? 18 : 32);
-		int rowH = full ? 30 : (tight ? 14 : 24);
+		boolean tight = avail < 250;
+		int accentH, gap, rowH;
+		if (avail >= 420) { accentH = 40; gap = 4; rowH = 30; }
+		else if (avail >= 360) { accentH = 40; gap = 3; rowH = 28; }
+		else if (avail >= 323) { accentH = 34; gap = 2; rowH = 24; }
+		else if (!tight) { accentH = 28; gap = 2; rowH = Math.max(12, Math.min(22, (avail - 28 - 2 - rows * 2 - 24) / rows)); }
+		else { accentH = 18; gap = 0; rowH = Math.max(8, Math.min(14, (avail - 18) / rows)); }
 		int cy = top;
 		btn = tight ? 12 : 16;
+		if (rowH < btn + 2) btn = Math.max(8, rowH - 2);
 		boolean narrow = w < 230;
+		int valW = full ? 56 : (tight ? 42 : 50);
+		int plusX = x + w - 10 - btn, valX = plusX - 4 - valW, minusX = valX - 4 - btn;
 
 		// Accent color
 		box(c, x, cy, w, accentH, 6, CARD, BORDER);
@@ -357,12 +364,42 @@ public final class Menu {
 		}
 		cy += accentH + gap;
 
+		// Anti-cheat mode
+		box(c, x, cy, w, rowH, 6, CARD, BORDER);
+		String amLabel = narrow ? "Anti-Cheat" : "Anti-Cheat Mode";
+		c.text(amLabel, x + 10, cy + (rowH - 8) / 2, TEXT);
+		int amMode = core.config.acMode == 0 ? 0 : 1;
+		int amMax = Math.max(20, w - 10 - (8 + c.width(amLabel)) - 6);
+		String amFull = Core.AC_MODE_NAMES[amMode];
+		String amValue = fit(c, c.width(amFull) <= amMax ? amFull : Core.AC_MODE_SHORT[amMode], amMax);
+		c.text(amValue, x + w - 10 - c.width(amValue), cy + (rowH - 8) / 2, accent);
+		hit(x, cy, w, rowH, core::cycleAcMode);
+		cy += rowH + gap;
+
+		// Elytra speed
+		box(c, x, cy, w, rowH, 6, CARD, BORDER);
+		c.text(narrow ? "Elytra" : "Elytra Speed", x + 10, cy + (rowH - 8) / 2, TEXT);
+		int by = cy + (rowH - btn) / 2;
+		miniBtn(c, minusX, by, "-", core.config.elytraSpeed > 0.8 + 1e-9, () -> core.setElytraSpeed(core.config.elytraSpeed - 0.05));
+		String es = Core.speedText(core.config.elytraSpeed) + " b/t";
+		c.text(es, valX + (valW - c.width(es)) / 2, cy + (rowH - 8) / 2, accent);
+		miniBtn(c, plusX, by, "+", core.config.elytraSpeed < 2.5 - 1e-9, () -> core.setElytraSpeed(core.config.elytraSpeed + 0.05));
+		cy += rowH + gap;
+
+		// Velocity %
+		box(c, x, cy, w, rowH, 6, CARD, BORDER);
+		c.text("Velocity %", x + 10, cy + (rowH - 8) / 2, TEXT);
+		by = cy + (rowH - btn) / 2;
+		miniBtn(c, minusX, by, "-", core.config.velocityPercent > 0, () -> core.setVelocityPercent(core.config.velocityPercent - 5));
+		String vp = core.config.velocityPercent + " %";
+		c.text(vp, valX + (valW - c.width(vp)) / 2, cy + (rowH - 8) / 2, accent);
+		miniBtn(c, plusX, by, "+", core.config.velocityPercent < 100, () -> core.setVelocityPercent(core.config.velocityPercent + 5));
+		cy += rowH + gap;
+
 		// Disconnect health
-		int valW = full ? 56 : 46;
-		int plusX = x + w - 10 - btn, valX = plusX - 4 - valW, minusX = valX - 4 - btn;
 		box(c, x, cy, w, rowH, 6, CARD, BORDER);
 		c.text(narrow ? "Low HP" : "Disconnect at low health", x + 10, cy + (rowH - 8) / 2, TEXT);
-		int by = cy + (rowH - btn) / 2;
+		by = cy + (rowH - btn) / 2;
 		miniBtn(c, minusX, by, "-", core.config.disconnectHealth > 2, () -> {
 			core.config.disconnectHealth = Math.max(2, core.config.disconnectHealth - 2);
 			core.config.save();
@@ -452,7 +489,7 @@ public final class Menu {
 		// Live diagnostics: a full card when there is room, two plain lines on small screens
 		int left = bottom - cy;
 		boolean hooksOk = Core.glowHookRan || Core.colorHookRan;
-		if (full && left >= 42) {
+		if (left >= 42) {
 			box(c, x, cy, w, 42, 6, CARD, BORDER);
 			String hooks = "Glow hooks: outline " + (Core.glowHookRan ? "OK" : "not run") + ", color " + (Core.colorHookRan ? "OK" : "not run");
 			c.text(hooks, x + 10, cy + 8, hooksOk ? MUTED : GOLD);
@@ -460,7 +497,7 @@ public final class Menu {
 					+ "   Waypoint: " + (core.config.points.containsKey("waypoint") ? "set" : "not set")
 					+ "   Friends: " + core.config.friends.size();
 			c.text(info, x + 10, cy + 21, DIM);
-			String tip = "Glow modules need the outline hook. Missing hooks are logged once.";
+			String tip = "Mode " + Core.AC_MODE_SHORT[core.config.acMode == 0 ? 0 : 1] + "  ·  Glow modules need the outline hook. Missing hooks are logged once.";
 			if (c.width(tip) <= w - 20) c.text(tip, x + 10, cy + 31, DIM);
 		} else if (left >= 10) {
 			String hooks = "Hooks  outline " + (Core.glowHookRan ? "OK" : "not run") + "  ·  color " + (Core.colorHookRan ? "OK" : "not run");

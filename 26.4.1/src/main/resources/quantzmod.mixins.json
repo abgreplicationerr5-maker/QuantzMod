@@ -15,6 +15,7 @@
 		"BlacklistBypassMixin",
 		"AntiKnockbackMixin",
 		"CriticalsMixin",
+		"CriticalsSendMixin",
 		"FreecamMixin",
 		"ChunkMixin",
 		"ChunkPacketAccessor",

@@ -23,6 +23,14 @@ public final class Core {
 	private static final double CRYSTAL_EXPOSURE = 0.4, CRYSTAL_SELF_MAX = 18.0, CRYSTAL_TARGET_MIN = 10.0;
 	/** Flight tuning: vertical speed in blocks per tick and the periodic micro-drop against the server flight check. */
 	private static final double FLIGHT_VERTICAL = 0.5, FLIGHT_DROP = 0.04, ELYTRA_VERTICAL = 0.5;
+	/** Anti-cheat tuning: strict elytra cap and natural glide sink, plus the per-mode setting defaults. */
+	private static final double ELYTRA_STRICT_CAP = 1.4, ELYTRA_STRICT_SINK = -0.017;
+	public static final double ELYTRA_STRICT_DEFAULT = 1.35, ELYTRA_RELAXED_DEFAULT = 1.8;
+	public static final int KB_STRICT_DEFAULT = 15, KB_RELAXED_DEFAULT = 0;
+	public static final String[] AC_MODE_NAMES = {"Strict (2b2t/Grim)", "Relaxed (6b6t/Vanilla)"};
+	public static final String[] AC_MODE_SHORT = {"Strict", "Relaxed"};
+	/** Vanilla right-click delay between XP bottle throws. */
+	private static final int XP_THROW_INTERVAL = 4;
 	/** Blocks that a placed block may replace. */
 	private static final Set<String> REPLACEABLE = Set.of("minecraft:air", "minecraft:cave_air", "minecraft:void_air",
 			"minecraft:water", "minecraft:short_grass", "minecraft:grass", "minecraft:tall_grass", "minecraft:fern",
@@ -64,7 +72,7 @@ public final class Core {
 	private static final String[] TRIGGER_SHORT = {"Middle", "Right", "Shift+Left", "Hover K"};
 	private static final Map<String, Integer> KEY_CODES = new LinkedHashMap<>();
 	private static final Map<Integer, Integer> SDL_TO_GLFW = new LinkedHashMap<>();
-	private int autoToolSlot = -1, scaffoldCd;
+	private int autoToolSlot = -1, placedThisTick, crystalAttackAt, crystalPlaceAt, xpNextUse;
 	private boolean noClipHeld;
 	private long reconnectAt;
 	private boolean reconnectCounting;
@@ -154,8 +162,9 @@ public final class Core {
 			}
 		}
 	}
-	private int xpReturnSlot = -1, surroundX, surroundY, surroundZ, surroundReturnSlot, crystalWaitUntil;
-	private float xpReturnPitch;
+	private int xpReturnSlot = -1, surroundX, surroundY, surroundZ, surroundReturnSlot;
+	/** Criticals hop for servers with one position packet per tick (26.3+): 0 idle, 1 up, 2 down, 3 return. */
+	private int critHopPhase, critHopTarget = -1, critHopTicks;
 
 	public Core(Game game, Path configFile) {
 		this.game = game;
@@ -171,6 +180,112 @@ public final class Core {
 		Log.verbose = on(Module.DEBUG_LOG);
 		Log.info(m.name() + (on(m) ? " enabled" : " disabled"));
 		config.save();
+	}
+
+	// ---------------------------------------------------------------- batch 3: anti-cheat bypass
+
+	/** True in Strict mode (2b2t/Grim timing and simulation limits). */
+	public boolean strict() { return config.acMode == 0; }
+
+	/** Effective elytra speed: Strict caps at 1.4 b/t, Relaxed keeps its 1.8 b/t zero-gravity flight up to 2.5. */
+	public double elytraSpeed() {
+		double v = Math.max(0.8, Math.min(2.5, config.elytraSpeed));
+		return strict() ? Math.min(v, ELYTRA_STRICT_CAP) : Math.max(v, ELYTRA_RELAXED_DEFAULT);
+	}
+
+	/** Ticks between Crystal Aura attack/place actions: 2 in Strict mode, 1 in Relaxed mode by default. */
+	public int crystalDelay() { return Math.max(1, Math.min(10, config.crystalDelay)); }
+
+	/** Block placements per tick: 1 in Strict mode, 2 in Relaxed mode. */
+	private int placementBudget() { return strict() ? 1 : 2; }
+
+	/** True on 26.3+ servers, which kick when two position packets arrive in the same tick. */
+	public boolean critHopMode() { return game.singlePositionPacket(); }
+
+	/** True while the adapter must replace the normal movement packet with the criticals hop packet. */
+	public boolean critHopActive() { return critHopPhase > 0; }
+
+	/** Y offset sent this tick during the hop: +0.0625, then +0.04, then 0.0 (back to the real position). */
+	public double critHopOffset() { return critHopPhase == 1 ? 0.0625 : critHopPhase == 2 ? 0.04 : 0.0; }
+
+	/** onGround flag for the hop packets: false on the way up and down, real state on the return packet. */
+	public boolean critHopOnGround(boolean realOnGround) { return critHopPhase == 3 && realOnGround; }
+
+	/**
+	 * Tick-spaced packet mini-hop for 26.3+ servers (one position packet per tick). The normal movement packet carries
+	 * +0.0625 on the first tick, +0.04 on the second and 0.0 on the third. At the end of the second tick the server
+	 * has seen a 0.0225 block fall off the ground, so the pending aura attack lands as a critical; the third tick
+	 * puts the server back on the real position.
+	 */
+	private void tickCritHop() {
+		if (critHopPhase == 0) return;
+		critHopTicks++;
+		if (critHopPhase == 1) {
+			critHopPhase = 2;
+		} else if (critHopPhase == 2) {
+			critHopPhase = 3;
+			int id = critHopTarget;
+			critHopTarget = -1;
+			if (id < 0 || critHopTicks > 12 || dead || !on(Module.CRITICALS) || !game.attackReady() || !game.alive(id) || !game.canSee(id)) return;
+			Ent e = null;
+			for (Ent x : entities) if (x.id() == id) { e = x; break; }
+			if (e == null) return;
+			final int target = id;
+			aimed(e.x(), e.y() + (e.kind() == Kind.PLAYER ? 0.9 : 0.8), e.z(), () -> game.attack(target));
+		} else {
+			critHopPhase = 0;
+			critHopTicks = 0;
+		}
+	}
+
+	/** Starts the tick-spaced hop instead of attacking now when the server allows one position packet per tick. */
+	private boolean startCritHop(Ent target) {
+		if (!critHopMode() || !on(Module.CRITICALS) || critHopPhase != 0 || !criticalsReady()) return false;
+		critHopPhase = 1;
+		critHopTarget = target.id();
+		critHopTicks = 0;
+		return true;
+	}
+
+	/** Cycles the anti-cheat mode and follows the matching defaults for elytra speed, velocity and crystal delay. */
+	public void cycleAcMode() {
+		int old = config.acMode;
+		config.acMode = (old + 1) % 2;
+		if (Math.abs(config.elytraSpeed - (old == 0 ? ELYTRA_STRICT_DEFAULT : ELYTRA_RELAXED_DEFAULT)) < 1e-6) {
+			config.elytraSpeed = config.acMode == 0 ? ELYTRA_STRICT_DEFAULT : ELYTRA_RELAXED_DEFAULT;
+		}
+		if (config.velocityPercent == (old == 0 ? KB_STRICT_DEFAULT : KB_RELAXED_DEFAULT)) {
+			config.velocityPercent = config.acMode == 0 ? KB_STRICT_DEFAULT : KB_RELAXED_DEFAULT;
+		}
+		config.crystalDelay = config.acMode == 0 ? 2 : 1;
+		config.save();
+		Log.info("anti-cheat mode: " + AC_MODE_NAMES[config.acMode] + " (elytra " + speedText(config.elytraSpeed)
+				+ " b/t, velocity " + config.velocityPercent + "%, crystal delay " + config.crystalDelay + "t)");
+	}
+
+	public void setElytraSpeed(double v) {
+		config.elytraSpeed = Math.round(Math.max(0.8, Math.min(2.5, v)) * 100.0) / 100.0;
+		config.save();
+		Log.info("elytra speed: " + speedText(config.elytraSpeed) + " b/t");
+	}
+
+	public void setVelocityPercent(int v) {
+		config.velocityPercent = Math.max(0, Math.min(100, v));
+		config.save();
+		Log.info("velocity %: " + config.velocityPercent);
+	}
+
+	/** Keeps the configured horizontal share of a knockback packet; vertical stays at 100%. Null drops the packet. */
+	public double[] scaleKnockback(double vx, double vy, double vz) {
+		if (!on(Module.ANTI_KB)) return new double[]{vx, vy, vz};
+		double keep = Math.max(0, Math.min(100, config.velocityPercent)) / 100.0;
+		if (keep <= 0) return null;
+		return new double[]{vx * keep, vy, vz * keep};
+	}
+
+	/** One or two decimals, for example 1.35 or 1.8. */
+	public static String speedText(double v) {
+		return Math.abs(v * 10 - Math.rint(v * 10)) < 1e-9 ? String.format(Locale.ROOT, "%.1f", v) : String.format(Locale.ROOT, "%.2f", v);
 	}
 
 	public int accent() {
@@ -244,6 +359,8 @@ public final class Core {
 		}
 		ticks++;
 		swappedThisTick = false;
+		placedThisTick = 0;
+		safe("crit_hop", () -> { tickCritHop(); return true; });
 		safe("snapshot", () -> { snapshot(); return true; });
 		safe("world", this::updateWorld);
 		safe("death", this::updateDeath);
@@ -302,9 +419,15 @@ public final class Core {
 		held.clear();
 		if (noClipHeld) { game.setNoClip(false); noClipHeld = false; }
 		freecamActive = false;
-		if (Math.abs(game.stepHeight() - 0.6f) > 1e-4f) game.setStepHeight(0.6f);
+		// stepHeight needs a local player: after a disconnect me() is null, so only restore it while still in a world.
+		if (game.inWorld() && Math.abs(game.stepHeight() - 0.6f) > 1e-4f) game.setStepHeight(0.6f);
 		autoToolSlot = -1;
-		scaffoldCd = 0;
+		placedThisTick = 0;
+		crystalAttackAt = crystalPlaceAt = 0;
+		xpNextUse = 0;
+		critHopPhase = 0;
+		critHopTarget = -1;
+		critHopTicks = 0;
 		trail.clear();
 		holes.clear();
 		newChunks.clear();
@@ -653,7 +776,7 @@ public final class Core {
 
 	/** Hits the nearest non-friend player inside real attack reach and in line of sight. */
 	private boolean playerAura() {
-		if (!on(Module.PLAYER_AURA) || dead || eating || throwingXp || game.screenOpen() || !game.attackReady()) return false;
+		if (!on(Module.PLAYER_AURA) || dead || eating || throwingXp || game.screenOpen() || !game.attackReady() || critHopPhase != 0) return false;
 		double range = Math.max(1.0, game.attackRange());
 		double best = range * range;
 		Ent target = null;
@@ -669,13 +792,15 @@ public final class Core {
 		if (target == null) return false;
 		// The server learns about a hotbar change on the next tick, so wait one tick before the hit.
 		if (on(Module.PLAYER_WEAPON) && pickWeapon()) return true;
-		game.attack(target.id());
+		if (startCritHop(target)) return true;
+		final Ent hit = target;
+		aimed(hit.x(), hit.y() + 0.9, hit.z(), () -> game.attack(hit.id()));
 		return true;
 	}
 
 	/** Hits the nearest hostile mob inside real attack reach and in line of sight. Player Aura is separate. */
 	private boolean mobAura() {
-		if (!on(Module.MOB_AURA) || dead || eating || throwingXp || game.screenOpen() || !game.attackReady()) return false;
+		if (!on(Module.MOB_AURA) || dead || eating || throwingXp || game.screenOpen() || !game.attackReady() || critHopPhase != 0) return false;
 		double range = Math.max(1.0, game.attackRange());
 		double best = range * range;
 		Ent target = null;
@@ -693,7 +818,9 @@ public final class Core {
 		if (target == null) return false;
 		// The server learns about a hotbar change on the next tick, so wait one tick before the hit.
 		if (on(Module.AUTO_WEAPON) && pickWeapon()) return true;
-		game.attack(target.id());
+		if (startCritHop(target)) return true;
+		final Ent hit = target;
+		aimed(hit.x(), hit.y() + 0.8, hit.z(), () -> game.attack(hit.id()));
 		return true;
 	}
 
@@ -708,6 +835,7 @@ public final class Core {
 			return false;
 		}
 		if (dead || game.screenOpen()) {
+			if (xpActive) xpStop();
 			throwingXp = false;
 			return false;
 		}
@@ -760,23 +888,32 @@ public final class Core {
 			throwingXp = false;
 			return false;
 		}
-		game.setPitch(90f);
 		throwingXp = true;
+		if (ticks < xpNextUse) return false;
+		xpNextUse = ticks + XP_THROW_INTERVAL;
+		// Silent server-side look down: the use packet carries pitch 90, the visual camera stays put.
+		float yaw = game.yaw(), pitch = game.pitch();
+		game.setPitch(90f);
+		try {
+			game.useItem(false);
+		} finally {
+			game.setPitch(pitch);
+			game.silentRotate(yaw, pitch);
+		}
 		return false;
 	}
 
 	private void xpBegin() {
 		xpActive = true;
 		xpReturnSlot = game.selectedSlot();
-		xpReturnPitch = game.pitch();
+		xpNextUse = 0;
 	}
 
-	/** Stops throwing XP bottles and gives back the hotbar slot and the view pitch. */
+	/** Stops throwing XP bottles and gives back the hotbar slot. */
 	private void xpStop() {
 		throwingXp = false;
 		if (!xpActive) return;
 		xpActive = false;
-		game.setPitch(xpReturnPitch);
 		if (xpReturnSlot >= 0 && game.selectedSlot() != xpReturnSlot) game.selectSlot(xpReturnSlot);
 		xpReturnSlot = -1;
 	}
@@ -805,21 +942,31 @@ public final class Core {
 		return best;
 	}
 
+	/** Strict raycast line of sight to the crystal bounding box; Relaxed keeps the entity check only. */
+	private boolean crystalVisible(Ent e) {
+		if (!game.canSee(e.id())) return false;
+		if (!strict()) return true;
+		double[][] pts = {{0, 0.5, 0}, {0.6, 0.9, 0}, {-0.6, 0.9, 0}, {0, 0.9, 0.6}, {0, 0.9, -0.6}, {0, 0.15, 0}};
+		for (double[] p : pts) if (game.lineOfSight(e.x() + p[0], e.y() + p[1], e.z() + p[2])) return true;
+		return false;
+	}
+
 	/**
 	 * Attacks End Crystals near non-friend players when the hit is strong for them and safe for us.
 	 * With an End Crystal in the main hand or offhand it also places one on obsidian or bedrock next to a target.
+	 * Strict mode: raycast line of sight, silent aim and a configurable tick delay between actions.
 	 */
 	private boolean crystalAura() {
 		if (!on(Module.CRYSTAL_AURA) || dead || eating || throwingXp || game.screenOpen()) return false;
 		double reach = Math.max(1.0, game.attackRange());
-		if (game.attackReady()) {
+		if (ticks >= crystalAttackAt) {
 			double best = reach * reach;
 			Ent hit = null;
 			for (Ent e : game.entities()) {
 				if (!e.type().equals("minecraft:end_crystal")) continue;
 				double dx = e.x() - game.x(), dy = e.y() - game.y(), dz = e.z() - game.z();
 				double d2 = dx * dx + dy * dy + dz * dz;
-				if (d2 > best || !game.canSee(e.id())) continue;
+				if (d2 > best || !crystalVisible(e)) continue;
 				double selfDist = Math.sqrt(d2);
 				if (!selfSafe(crystalDamage(selfDist))) continue;
 				if (crystalTargetDamage(e.x(), e.y(), e.z(), selfDist) < CRYSTAL_TARGET_MIN) continue;
@@ -827,12 +974,14 @@ public final class Core {
 				hit = e;
 			}
 			if (hit != null) {
-				game.attack(hit.id());
-				Log.debug("crystal aura: attack crystal " + hit.id());
+				final Ent crystal = hit;
+				aimed(crystal.x(), crystal.y() + 0.5, crystal.z(), () -> game.attack(crystal.id()));
+				crystalAttackAt = ticks + crystalDelay();
+				Log.debug("crystal aura: attack crystal " + crystal.id());
 				return true;
 			}
 		}
-		if (ticks < crystalWaitUntil || ticks % 5 != 0) return false; // wait after a placement
+		if (ticks < crystalPlaceAt || placedThisTick >= placementBudget()) return false;
 		boolean mainCrystal = game.item(game.selectedSlot()).id().equals("minecraft:end_crystal");
 		boolean offCrystal = game.item(40).id().equals("minecraft:end_crystal");
 		if (!mainCrystal && !offCrystal) return false;
@@ -852,6 +1001,7 @@ public final class Core {
 				double sdx = cx - game.x(), sdy = cy - game.y(), sdz = cz - game.z();
 				double selfDist = Math.sqrt(sdx * sdx + sdy * sdy + sdz * sdz);
 				if (selfDist > blockRange || !selfSafe(crystalDamage(selfDist))) continue;
+				if (strict() && !game.lineOfSight(cx, cy, cz)) continue;
 				double dmg = crystalTargetDamage(cx, cy, cz, selfDist);
 				if (dmg >= CRYSTAL_TARGET_MIN && dmg > bestDamage) {
 					bestDamage = dmg;
@@ -862,10 +1012,16 @@ public final class Core {
 			}
 		}
 		if (bestDamage <= 0) return false;
-		Log.debug("crystal aura: place on " + bestX + " " + bestY + " " + bestZ + " (target damage ~"
+		final int fx = bestX, fy = bestY, fz = bestZ;
+		final boolean off = !mainCrystal;
+		Log.debug("crystal aura: place on " + fx + " " + fy + " " + fz + " (target damage ~"
 				+ String.format(Locale.ROOT, "%.1f", bestDamage) + ")");
-		crystalWaitUntil = ticks + 10;
-		game.useOn(bestX, bestY, bestZ, Face.UP, !mainCrystal);
+		crystalPlaceAt = ticks + crystalDelay();
+		placedThisTick++;
+		aimed(fx + 0.5, fy + 1.0, fz + 0.5, () -> {
+			game.useOn(fx, fy, fz, Face.UP, off);
+			game.swingHand(off);
+		});
 		return true;
 	}
 
@@ -915,15 +1071,14 @@ public final class Core {
 			game.selectSlot(slot);
 			return false; // the server learns about the slot change on the next tick
 		}
-		int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-		for (int[] s : sides) {
-			int tx = bx + s[0], ty = by, tz = bz + s[1];
-			if (replaceable(game.blockAt(tx, ty, tz)) && !replaceable(game.blockAt(tx, ty - 1, tz))) {
-				game.useOn(tx, ty - 1, tz, Face.UP, false);
-				return true;
-			}
+		int budget = placementBudget();
+		boolean placed = false;
+		for (int[] off : SIDES) {
+			if (placedThisTick >= budget) break;
+			int tx = bx + off[0], ty = by, tz = bz + off[1];
+			if (placeAgainst(tx, ty, tz, false)) placed = true;
 		}
-		return false;
+		return placed;
 	}
 
 	private void surroundStop() {
@@ -958,11 +1113,33 @@ public final class Core {
 		return true;
 	}
 
-	/** Elytra flight along the look direction without fireworks: Jump up, Sneak down, level hover otherwise. */
+	/**
+	 * Elytra flight along the look direction without fireworks: Jump up, Sneak down.
+	 * Strict: vanilla gravity stays on, the horizontal speed is capped at 1.4 b/t, a small natural glide sink
+	 * (-0.017 b/t) keeps hover safe for the Grim simulation check, and START_FALL_FLYING re-syncs the server
+	 * once per second. Relaxed: zero-gravity directional flight at 1.8 b/t or more.
+	 * Returns true when the gravity override (noGravity) must stay on.
+	 */
 	private boolean elytraFly() {
 		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen() || !game.fallFlying()) return false;
-		double speed = config.elytraSpeed;
 		double yaw = Math.toRadians(game.yaw());
+		if (strict()) {
+			double speed = elytraSpeed();
+			double hx = -Math.sin(yaw) * speed, hz = Math.cos(yaw) * speed;
+			double hlen = Math.hypot(hx, hz);
+			if (hlen > ELYTRA_STRICT_CAP) {
+				hx = hx / hlen * ELYTRA_STRICT_CAP;
+				hz = hz / hlen * ELYTRA_STRICT_CAP;
+			}
+			double dy;
+			if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
+			else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
+			else dy = ELYTRA_STRICT_SINK;
+			game.setVelocity(hx, dy, hz);
+			if (ticks % 20 == 0) game.startFallFlying();
+			return false;
+		}
+		double speed = elytraSpeed();
 		double dy = 0;
 		if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
 		else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
@@ -981,7 +1158,7 @@ public final class Core {
 
 	private boolean movement() {
 		boolean free = !game.screenOpen() && !dead;
-		hold(Key.USE, eating || throwingXp);
+		hold(Key.USE, eating);
 		hold(Key.FORWARD, free && on(Module.AUTO_WALK));
 		hold(Key.SPRINT, free && on(Module.AUTO_SPRINT) && (on(Module.AUTO_WALK) || game.isDown(Key.FORWARD)));
 		boolean afk = on(Module.ANTI_AFK) && ticks % 600 < 3;
@@ -1007,6 +1184,9 @@ public final class Core {
 	/** True when the next melee hit from the local player should register as a critical strike. */
 	public boolean criticalsReady() {
 		if (!on(Module.CRITICALS) || dead || !game.onGround() || game.screenOpen() || game.isDown(Key.SNEAK) || game.fallFlying()) return false;
+		// Only when the player stands or moves cleanly: no jump/fall push in progress.
+		double[] v = game.velocity();
+		if (Math.abs(v[1]) > 0.2 || Math.hypot(v[0], v[2]) > 0.7) return false;
 		int bx = (int) Math.floor(game.x()), by = (int) Math.floor(game.y()), bz = (int) Math.floor(game.z());
 		if (isFluid(game.blockAt(bx, by, bz)) || isFluid(game.blockAt(bx, by + 1, bz))) return false;
 		String at = game.blockAt(bx, by, bz);
@@ -1054,8 +1234,132 @@ public final class Core {
 		return id.equals("minecraft:water") || id.equals("minecraft:lava") || id.equals("minecraft:flowing_water") || id.equals("minecraft:flowing_lava");
 	}
 
+	/** Yaw and pitch from the eye to a world point. */
+	private float[] lookAngles(double tx, double ty, double tz) {
+		double dx = tx - game.x(), dy = ty - (game.y() + game.eyeHeight()), dz = tz - game.z();
+		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+		pitch = Math.max(-90f, Math.min(90f, pitch));
+		return new float[]{yaw, pitch};
+	}
+
+	/** Aims the server at a point for one action, then puts the real camera look back on the server. */
+	private void aimed(double tx, double ty, double tz, Runnable action) {
+		float[] a = lookAngles(tx, ty, tz);
+		game.silentRotate(a[0], a[1]);
+		try {
+			action.run();
+		} finally {
+			game.silentRotate(game.yaw(), game.pitch());
+		}
+	}
+
+	/** True for a block a new block can be placed against: not replaceable and not a fluid. */
+	private boolean solidNeighbor(int x, int y, int z) {
+		String id = game.blockAt(x, y, z);
+		return !replaceable(id) && !isFluid(id);
+	}
+
+	private static int[] faceDir(Face f) {
+		return switch (f) {
+			case DOWN -> new int[]{0, -1, 0};
+			case UP -> new int[]{0, 1, 0};
+			case NORTH -> new int[]{0, 0, -1};
+			case SOUTH -> new int[]{0, 0, 1};
+			case WEST -> new int[]{-1, 0, 0};
+			case EAST -> new int[]{1, 0, 0};
+		};
+	}
+
+	/**
+	 * Places one block into a replaceable target by clicking an adjacent solid block face.
+	 * Aims the server at the clicked face, uses the item, swings the hand, and restores the look.
+	 */
+	private boolean placeAgainst(int tx, int ty, int tz, boolean offhand) {
+		if (!replaceable(game.blockAt(tx, ty, tz))) return false;
+		double reach = Math.max(1.0, game.blockRange()) - 0.05;
+		double ex = game.x(), ey = game.y() + game.eyeHeight(), ez = game.z();
+		Face[] faces = {Face.UP, Face.NORTH, Face.SOUTH, Face.WEST, Face.EAST, Face.DOWN};
+		for (Face f : faces) {
+			int[] d = faceDir(f);
+			int nx = tx - d[0], ny = ty - d[1], nz = tz - d[2];
+			if (!solidNeighbor(nx, ny, nz)) continue;
+			double hx = nx + 0.5 + d[0] * 0.5, hy = ny + 0.5 + d[1] * 0.5, hz = nz + 0.5 + d[2] * 0.5;
+			double dist = Math.sqrt((hx - ex) * (hx - ex) + (hy - ey) * (hy - ey) + (hz - ez) * (hz - ez));
+			if (dist > reach) continue;
+			if (strict() && !game.lineOfSight(hx, hy, hz)) continue;
+			final int bx = nx, by = ny, bz = nz;
+			final Face face = f;
+			final boolean off = offhand;
+			aimed(hx, hy, hz, () -> {
+				game.useOn(bx, by, bz, face, off);
+				game.swingHand(off);
+			});
+			placedThisTick++;
+			return true;
+		}
+		return false;
+	}
+
+	private int hotbarSlot(String id) {
+		int sel = game.selectedSlot();
+		if (sel >= 0 && sel < 9 && game.item(sel).id().equals(id)) return sel;
+		for (int i = 0; i < 9; i++) if (game.item(i).id().equals(id)) return i;
+		return -1;
+	}
+
+	/**
+	 * Strict No Fall: never spoofs onGround high in the air. It syncs the ground status only right before
+	 * impact (fallDistance > 2.8 b and ground within 1.2 b), or falls back to a water bucket / cobweb clutch.
+	 */
 	private boolean noFall() {
-		if (on(Module.NO_FALL) && !game.fallFlying() && game.fallDistance() > 2.5f) game.statusOnly();
+		if (!on(Module.NO_FALL) || game.fallFlying()) return false;
+		if (!strict()) {
+			if (game.fallDistance() > 2.5f) game.statusOnly();
+			return false;
+		}
+		if (game.fallDistance() <= 2.8f) return false;
+		double ground = game.groundDistance(1.2);
+		if (ground >= 0) {
+			game.statusOnly();
+			Log.debug("no fall: micro-clip ground sync at " + String.format(Locale.ROOT, "%.2f", ground) + " b");
+			return false;
+		}
+		clutch();
+		return false;
+	}
+
+	/** Strict No Fall fallback: water bucket on the ground below, or a cobweb at the feet against a solid neighbor. */
+	private boolean clutch() {
+		if (placedThisTick >= placementBudget()) return false;
+		int bx = (int) Math.floor(game.x()), bz = (int) Math.floor(game.z()), feet = (int) Math.floor(game.y());
+		double ground = game.groundDistance(Math.max(1.0, game.blockRange()));
+		int water = hotbarSlot("minecraft:water_bucket");
+		if (water >= 0 && ground >= 0) {
+			int under = (int) Math.floor(game.y() - ground - 1e-4);
+			int old = game.selectedSlot();
+			if (water != old) game.selectSlot(water);
+			final int ux = bx, uy = under, uz = bz;
+			aimed(bx + 0.5, under + 1.0, bz + 0.5, () -> {
+				game.useOn(ux, uy, uz, Face.UP, false);
+				game.swingHand(false);
+			});
+			if (water != old) game.selectSlot(old);
+			placedThisTick++;
+			Log.debug("no fall: water clutch at " + bx + " " + under + " " + bz);
+			return true;
+		}
+		int web = hotbarSlot("minecraft:cobweb");
+		if (web >= 0) {
+			int old = game.selectedSlot();
+			if (web != old) game.selectSlot(web);
+			boolean placed = placeAgainst(bx, feet, bz, false) || placeAgainst(bx, feet + 1, bz, false);
+			if (web != old) game.selectSlot(old);
+			if (placed) {
+				Log.debug("no fall: cobweb clutch at " + bx + " " + feet + " " + bz);
+				return true;
+			}
+		}
 		return false;
 	}
 
@@ -1090,17 +1394,11 @@ public final class Core {
 
 	private boolean scaffold() {
 		if (!on(Module.SCAFFOLD) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
-		if (scaffoldCd > 0) {
-			scaffoldCd--;
-			return false;
-		}
+		if (placedThisTick >= placementBudget()) return false;
 		if (!(game.isDown(Key.FORWARD) || game.isDown(Key.BACK) || game.isDown(Key.LEFT) || game.isDown(Key.RIGHT))) return false;
 		if (game.onGround()) return false;
 		double x = game.x(), y = game.y(), z = game.z();
 		int bx = (int) Math.floor(x), bz = (int) Math.floor(z), under = (int) Math.floor(y - 0.5);
-		if (!replaceable(game.blockAt(bx, under, bz))) return false;
-		String solid = game.blockAt(bx, under - 1, bz);
-		if (replaceable(solid) || isFluid(solid)) return false;
 		int slot = -1, best = -1;
 		for (int i = 0; i < 9; i++) {
 			Item it = inv[i];
@@ -1114,11 +1412,19 @@ public final class Core {
 		if (slot < 0) return false;
 		int old = game.selectedSlot();
 		if (slot != old) game.selectSlot(slot);
-		game.useOn(bx, under - 1, bz, Face.UP, false);
+		boolean placed = false;
+		int budget = placementBudget();
+		for (int t = 0; t < 2 && placedThisTick < budget; t++) {
+			int ty = under - t;
+			if (placeAgainst(bx, ty, bz, false)) {
+				placed = true;
+				Log.debug("scaffold: bridge block at " + bx + " " + ty + " " + bz);
+			} else if (t > 0) {
+				break;
+			}
+		}
 		if (slot != old) game.selectSlot(old);
-		scaffoldCd = 2;
-		Log.debug("scaffold: bridge block at " + bx + " " + under + " " + bz);
-		return false;
+		return placed;
 	}
 
 	private boolean autoTool() {

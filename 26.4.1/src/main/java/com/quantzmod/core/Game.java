@@ -82,4 +82,21 @@ public interface Game {
 	boolean reconnect();
 	void setNoClip(boolean on);
 	void teleportLocal(double x, double y, double z);
+	// ---------------------------------------------------------------- batch 3 hooks (anti-cheat bypass)
+	/** Eye height above the feet, for silent aim math. */
+	double eyeHeight();
+	/** Sends a server-side look packet (Rot) without moving the visual camera. */
+	void silentRotate(float yaw, float pitch);
+	/** Sends the hand swing/punch packet. */
+	void swingHand(boolean offhand);
+	/** Uses the main hand or offhand item, for silent-aim item throws such as XP bottles. */
+	void useItem(boolean offhand);
+	/** Sends the START_FALL_FLYING player command for an elytra re-sync. */
+	void startFallFlying();
+	/** True when no block blocks the line from the eye to this world point. */
+	boolean lineOfSight(double x, double y, double z);
+	/** Distance from the feet straight down to the first block within maxDist, or -1. */
+	double groundDistance(double maxDist);
+	/** True on 26.3+ servers, which kick when two position packets arrive in one tick. */
+	default boolean singlePositionPacket() { return false; }
 }

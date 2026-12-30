@@ -142,6 +142,7 @@ public class MojGame implements Game {
 		if (target == null) return;
 		mc.gameMode.attack(me(), target);
 		me().swing(net.minecraft.world.InteractionHand.MAIN_HAND, false);
+		sendSwingPacket(false);
 	}
 
 	public double attackRange() { return me().entityInteractionRange(); }
@@ -263,5 +264,53 @@ public class MojGame implements Game {
 	public void teleportLocal(double x, double y, double z) {
 		me().setPos(x, y, z);
 		me().setDeltaMovement(0, 0, 0);
+	}
+
+	// ---------------------------------------------------------------- batch 3 hooks (anti-cheat bypass)
+
+	public double eyeHeight() { return me().getEyeHeight(); }
+
+	public void silentRotate(float yaw, float pitch) {
+		if (mc.getConnection() == null) return;
+		mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot(
+				yaw, pitch, me().onGround(), me().horizontalCollision));
+	}
+
+	private void sendSwingPacket(boolean offhand) {
+		if (mc.getConnection() == null) return;
+		mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundSwingPacket(offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND));
+	}
+
+	public void swingHand(boolean offhand) {
+		InteractionHand hand = offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+		me().swing(hand, false);
+		sendSwingPacket(offhand);
+	}
+
+	public void useItem(boolean offhand) {
+		mc.gameMode.useItem(me(), offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+	}
+
+	public void startFallFlying() {
+		if (mc.getConnection() == null) return;
+		mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(
+				me(), net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+	}
+
+	public boolean lineOfSight(double x, double y, double z) {
+		Vec3 eye = me().getEyePosition();
+		Vec3 to = new Vec3(x, y, z);
+		BlockHitResult hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, to,
+				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, me()));
+		return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
+				|| hit.getLocation().distanceToSqr(eye) >= eye.distanceToSqr(to) - 1.0e-3;
+	}
+
+	public double groundDistance(double maxDist) {
+		Vec3 feet = new Vec3(me().getX(), me().getY(), me().getZ());
+		Vec3 to = new Vec3(feet.x, feet.y - maxDist, feet.z);
+		BlockHitResult hit = mc.level.clip(new net.minecraft.world.level.ClipContext(feet, to,
+				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, me()));
+		return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? -1 : feet.y - hit.getLocation().y;
 	}
 }

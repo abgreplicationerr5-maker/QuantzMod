@@ -8,6 +8,74 @@ This version keeps the supplied QuantzMod base layout and improves it with a new
 
 ## Latest update (current build)
 
+### Anti-cheat bypass depth (batch 3): Strict (2b2t/Grim) and Relaxed (6b6t/Vanilla)
+
+A new **Anti-Cheat Mode** in `SETTINGS` switches the combat, flight and placement helpers
+between two profiles. The mode is saved in `quantzmod.properties` as `acMode=0` (Strict,
+default) or `acMode=1` (Relaxed).
+
+| Setting (`quantzmod.properties`) | Strict (2b2t/Grim) | Relaxed (6b6t/Vanilla) |
+| --- | --- | --- |
+| `acMode` | `0` | `1` |
+| `elytraSpeed` (Elytra Speed stepper, 0.8 to 2.5 b/t) | `1.35` b/t by default, effective speed capped at 1.4 b/t | `1.8` b/t by default, up to 2.5 b/t |
+| `velocityPercent` (Velocity % stepper, 0 to 100 %) | `15` % horizontal, vertical kept at 100 % | `0` % horizontal (knockback packets are dropped), vertical kept at 100 % |
+| `crystalDelay` (ticks between Crystal Aura actions) | `2` | `1` |
+| Blocks placed per tick (Scaffold, Surround, Crystal Aura) | 1 | 2 |
+
+Cycling Anti-Cheat Mode follows the new defaults for Elytra Speed and Velocity % when they
+still hold the old mode's default, sets the crystal delay, saves the file and logs for example
+`anti-cheat mode: Relaxed (6b6t/Vanilla) (elytra 1.8 b/t, velocity 0%, crystal delay 1t)`.
+
+**Silent server-side rotations.** `Player Aura`, `Crystal Aura`, `Surround`, `Scaffold` and
+`Auto XP` now send the look rotation the server needs right before the action (a
+`ServerboundMovePlayerPacket.Rot` packet on 26.x, `PlayerMoveC2SPacket.LookAndOnGround` on
+1.21.11) and send your real camera rotation back right after the action. The visible camera
+does not snap. `Auto XP` also no longer holds the Use key.
+
+**Elytra Fly.** Strict: vanilla gravity stays active (`noGravity(false)`), the horizontal speed
+is capped at 1.4 b/t, hovering uses a small glide sink of -0.017 b/t instead of standing still
+in mid-air, Jump rises at 0.5 b/t and Sneak sinks at 0.5 b/t, and a `START_FALL_FLYING`
+(`ServerboundPlayerCommandPacket` / `ClientCommandC2SPacket`) re-sync is sent once per second.
+Relaxed: zero-gravity directional flight along your look direction at 1.8 b/t (up to 2.5 b/t).
+
+**No Fall.** Strict: no mid-air ground spoofing while you fall normally. When `fallDistance` is
+above 2.8 blocks and the ground is less than 1.2 blocks below you, it sends one ground-sync
+while the landing is close. If the landing is not that close and your hotbar holds a water
+bucket (or cobwebs), it uses the bucket on the block below (or places a cobweb at your feet)
+as a clutch. Relaxed: the old behaviour (ground-sync once `fallDistance` is above 2.5 blocks).
+
+**Scaffold and Surround.** Blocks are placed only against a solid adjacent block face (an
+adjacent block that is not air, not replaceable and not a fluid), with the silent rotation
+aimed at the centre of that face, a hand swing packet, and at most 1 placement per tick in
+Strict mode (2 in Relaxed mode).
+
+**Crystal Aura.** Attacking and placing need line of sight to the crystal's bounding box (six
+sample points across the hitbox); placement also needs line of sight to the crystal position.
+Every attack and placement is preceded by a silent rotation toward the crystal or the obsidian
+face and followed by a hand swing. Attacks and placements wait `crystalDelay` ticks (2 in
+Strict mode, 1 in Relaxed mode) between actions.
+
+**Criticals.** The packet mini-hop runs only when you are on the ground, not in water, a
+ladder, vines, scaffolding or a cobweb, and moving cleanly (vertical speed at most 0.2 b/t,
+horizontal speed at most 0.7 b/t).
+
+- 1.21.11, 26.1, 26.1.2, 26.2: Strict sends three position packets in one tick (`y + 0.0625`,
+then `y + 0.04`, then back to `y`, all with `onGround=false`) right before a melee attack;
+Relaxed sends the shorter two-packet hop (`y + 0.0625`, then `y`).
+- 26.3, 26.4, 26.4.1: the vanilla server kicks with `Invalid move player packet received` when
+two position packets arrive in the same tick (`ServerGamePacketListenerImpl` keeps a
+`receivedPositionThisTick` flag). The same mini-hop therefore runs across three ticks through
+the normal movement packet: `CriticalsSendMixin` replaces `LocalPlayer.sendPosition` while the
+hop is active, so the server gets `y + 0.0625` with `onGround=false` on tick 1, `y + 0.04` with
+`onGround=false` on tick 2, the aura attack at the end of tick 2 (the server has now seen a
+0.0225 block fall off the ground), and `y` with the real `onGround` on tick 3. Exactly one
+position packet is sent per tick. `Player Aura` and `Mob Aura` wait for this hop; a manual click
+is left unchanged because the server would drop the crit or kick.
+
+**Anti Knockback.** The new **Velocity %** setting scales the horizontal part of each
+knockback velocity packet by that percentage and always keeps the vertical part at 100 %, so
+the server's knockback prediction stays plausible. At 0 % the packet is cancelled.
+
 ### 21 more working modules
 
 - **AUTO (7)**: `Crystal Aura` (attacks End Crystals near non-friend players when the hit is
@@ -142,10 +210,7 @@ totem, highway yaw lock and travel calculators.
 - Module cards with on/off toggle switches. Click a card to toggle it; the change is saved at once.
 - The footer shows the hovered module and its state (`Player Highlighter · OFF`), a bound key
   (`Player Highlighter · OFF · [K]`) or the keybind prompt (`Press a key...  (Esc to clear)`).
-- SETTINGS tab: accent color (8 swatches), disconnect health threshold, zoom FOV, debug logging
-  toggle, Keybind Trigger, Coords key, Reconnect delay (1 to 30 s), and live diagnostics (glow
-  hook status, waypoint and friend counts). On small windows the rows become compact and the
-  diagnostics become two plain lines, so nothing overlaps the footer.
+- SETTINGS tab: accent color (8 swatches), Anti-Cheat Mode (`Strict (2b2t/Grim)` / `Relaxed (6b6t/Vanilla)`), Elytra Speed stepper (0.8 to 2.5 b/t), Velocity % stepper (0 to 100 %), disconnect health threshold, zoom FOV, debug logging toggle, Keybind Trigger, Coords key, Reconnect delay (1 to 30 s), and live diagnostics (glow hook status, waypoint and friend counts). On small windows the rows become compact and the diagnostics become plain lines, so nothing overlaps the footer.
 
 ### Clearer debug logs
 
@@ -163,7 +228,8 @@ These screenshots were not drawn or mocked. They were captured from the real dev
 01-16 are the UI session and 17-21 the module test in a singleplayer world, 22-25 are the
 Player Aura test on a local dedicated 26.4.1 server with a second player (see below), and
 26-32 are the Crystal Aura hit and the latest update on a 26.4.1 client joined to the local
-server: F9 coordinates, keybinding, SETTINGS, search and the fresh default HUD. The
+server: F9 coordinates, keybinding, SETTINGS, search and the fresh default HUD, and 33-34 are
+the batch 3 Anti-Cheat Mode rows on the final 26.4.1 build. The
 virtual machine had no GPU, so the game rendered through Mesa lavapipe (software Vulkan) on a
 1920x1080 virtual X display; the game window was 854x480 at about 4 FPS. Each image is the
 game window cropped from the 1920x1080 screen capture (854x480, GUI scale 2). The PNG files
@@ -187,6 +253,7 @@ are in `docs/screenshots/` in the repository and are shown below.
 | **27_live_keybind_prompt.png**<br>Middle-click on a card: footer shows `Press a key...  (Esc to clear)`<br>![27_live_keybind_prompt](docs/screenshots/27_live_keybind_prompt.png) | **28_live_keybind_badge.png**<br>After pressing K: `Player Highlighter [K]` badge and footer `Player Highlighter · OFF · [K]`<br>![28_live_keybind_badge](docs/screenshots/28_live_keybind_badge.png) |
 | **29_live_settings_batch2.png**<br>SETTINGS: Keybind Trigger `Hover key (K)`, Coords key `[F9]`, Reconnect delay `- 5 s +`<br>![29_live_settings_batch2](docs/screenshots/29_live_settings_batch2.png) | **30_live_search_hole_esp.png**<br>Global search `hole`: `Hole ESP` result with its WORLD tag, switched ON (WORLD 1/40)<br>![30_live_search_hole_esp](docs/screenshots/30_live_search_hole_esp.png) |
 | **31_live_f9_coords.png**<br>After pressing F9 in game: the HUD shows `XYZ 9 -60 -19` next to the watermark<br>![31_live_f9_coords](docs/screenshots/31_live_f9_coords.png) | **32_live_fresh_default_hud.png**<br>Fresh config: only the `QuantzMod` watermark, no XYZ readout (COORDS off by default)<br>![32_live_fresh_default_hud](docs/screenshots/32_live_fresh_default_hud.png) |
+| **33_live_settings_ac_strict.png**<br>Batch 3 SETTINGS: Anti-Cheat Mode `Strict (2b2t/Grim)`, Elytra Speed `1.35 b/t`, Velocity `15 %`<br>![33_live_settings_ac_strict](docs/screenshots/33_live_settings_ac_strict.png) | **34_live_settings_ac_relaxed.png**<br>One click later: `Relaxed (6b6t/Vanilla)`, Elytra Speed `1.8 b/t`, Velocity `0 %`<br>![34_live_settings_ac_relaxed](docs/screenshots/34_live_settings_ac_relaxed.png) |
 
 ### Live test in Minecraft 26.4.1 (real game)
 
@@ -274,6 +341,36 @@ Notes from this check:
   scancodes, so the core now translates key codes (`Core.toSdl` / `Core.fromSdl`). After the
   fix F9, F10 and the bound keys worked in the real client.
 
+### Batch 3 live check in Minecraft 26.4.1 (real game)
+
+The final 26.4.1 build was run with `./gradlew runClient` on a local vanilla 26.4.1 dedicated
+server (`online-mode=false`, flat world, PvP on), config `enabled=WATERMARK,DEBUG_LOG,MOB_AURA,
+PLAYER_AURA,PLAYER_WEAPON,CRITICALS,ANTI_KB,NO_FALL,SCAFFOLD,ELYTRA_FLY,CRYSTAL_AURA,AUTO_XP`,
+no `acMode` line yet, so the defaults were loaded. What happened:
+
+| Check | What happened |
+| --- | --- |
+| Startup | Log: `[QuantzMod] loaded 192 modules`, `[QuantzMod] client ready on 26.4.1`, no mixin errors; config saved `acMode=0`, `crystalDelay=2`, `elytraSpeed=1.35`, `velocityPercent=15`. |
+| SETTINGS rows | At 854x480 the tab shows `Anti-Cheat Mode  Strict (2b2t/Grim)`, `Elytra Speed  - 1.35 b/t +`, `Velocity %  - 15 % +` between Accent color and Disconnect at low health (screenshot 33). |
+| Anti-Cheat Mode click | Log `anti-cheat mode: Relaxed (6b6t/Vanilla) (elytra 1.8 b/t, velocity 0%, crystal delay 1t)`; config `acMode=1`, `crystalDelay=1`, `elytraSpeed=1.8`, `velocityPercent=0`; the row showed `Relaxed (6b6t/Vanilla)`, `1.8 b/t`, `0 %` (screenshot 34). Second click: `anti-cheat mode: Strict (2b2t/Grim) (elytra 1.35 b/t, velocity 15%, crystal delay 2t)` and the Strict values back. |
+| Elytra Speed stepper | Clicked `+` twice: `elytra speed: 1.4 b/t`, `elytra speed: 1.45 b/t` (config `1.45`). Clicked `-` twice: `1.4 b/t`, `1.35 b/t` (config `1.35`). |
+| Velocity % stepper | Clicked `+`: `velocity %: 20`; clicked `-`: `velocity %: 15` (config `velocityPercent=15`). |
+| Movement | Walked forward, strafed, walked back and jumped twice: the server saw the player move from `[-9.5, -60.0, 3.5]` to `[-10.36, -60.0, 11.37]`; debug line `speed=4.3`. No new log errors. |
+| Combat (MOB_AURA + CRITICALS, Strict) | A NoAI husk spawned 2 blocks away: health `18.12 -> 14.36 -> 11.54 -> 8.72 -> 4.96` and `Monster Hunter` appeared. Damage per hit was `2.82` = 1.5 x `1.88`; in a comparison run with `CRITICALS` off the same hits did `1.88`, so the critical hits landed. The client was not kicked and `latest.log` stayed free of new errors. The server saw the player at `y = -59.9375` during the hop and back at `-60.0` after the husk died. |
+| Disconnect | Server `kick`: the client showed the disconnect screen. Earlier builds logged `[QuantzMod] ERROR in tick ... MojGame.stepHeight` after a disconnect; on this build `latest.log` has no `[QuantzMod]` error at all (only the usual headless-startup errors: authlib 401, Realms, narrator flite, OpenAL). |
+
+Finding from this check: the first 26.4.1 combat run got the client kicked at once with
+`Invalid move player packet received`. The 26.4.1 vanilla server allows one position packet per
+tick, so the raw three-packet Strict mini-hop was rejected. `Criticals` was changed to the
+tick-spaced hop described above (with `CriticalsSendMixin`); the repeated combat runs after the
+change stayed connected. This check ran without a second player, so `Player Aura` was not
+exercised live in this session.
+
+Not tested live in this check: elytra flight, no-fall micro-clip and clutch, scaffold/surround
+placement, crystal aura line of sight and delay, anti-knockback scaling, auto XP look-down and
+the silent rotations. They are covered by the Java smoke harness; see "Verification and
+limits".
+
 ### Build workarounds in this version
 
 - 26.3 / 26.4 / 26.4.1: the `EntityRenderer.shouldRender` mixin hook now takes
@@ -342,10 +439,26 @@ and build log as workflow artifacts.
 ## Verification and limits
 
 - All 7 version folders were built with Gradle in this workspace (`./gradlew build`, all 7
-  `BUILD SUCCESSFUL`, jars created).
-- The Java smoke harness against a fake game passes with 192 modules (`SMOKE OK: modules=192`),
-  covering all 16 new modules, keybind bind/unbind/trigger/press, the Coords key, COORDS off by
-  default, HIDE_COORDS masking, the SDL key-code translation and the 7 reload modules.
+  `BUILD SUCCESSFUL`, jars created), including the batch 3 anti-cheat changes
+  (`quantzmod-2.0.0.jar` in every `build/libs`).
+- The Java smoke harness against a fake game passes with 192 modules
+  (`SMOKE OK: modules=192 checks=88 events=0 logs=42`). Besides the earlier checks (all
+  modules, keybinds, Coords key, COORDS off by default, HIDE_COORDS, SDL key translation, the
+  7 reload modules) it now covers batch 3: default settings, Anti-Cheat Mode cycling and
+  persistence, elytra speed and velocity clamps, effective elytra speeds, the SETTINGS rows and
+  steppers at 1000x600, silent rotation order for Player Aura / Crystal Aura / Surround /
+  Scaffold / Auto XP, crystal aura strict delay and line of sight, field-only placement with
+  hand swing and the 1-per-tick budget, elytra strict sink and relaxed zero-gravity flight,
+  no-fall strict micro-clip, water clutch and cobweb clutch, anti-knockback 15% / 0% scaling,
+  criticals eligibility, the tick-spaced criticals hop (offset order, no early attack, single
+  position packet per tick) and its same-tick path on multi-packet servers, Auto XP pitch 90
+  and the menu drawing at four screen sizes.
+- Batch 3 live check in 26.4.1: see "Batch 3 live check in Minecraft 26.4.1" above. The
+  Settings rows, both Anti-Cheat modes (log lines and config), the Elytra Speed and Velocity %
+  steppers, movement, the Strict criticals hop on aura hits and a clean disconnect were seen
+  in the real client. That check found and fixed one real kick (`Invalid move player packet
+  received` from the raw 3-packet hop on the 26.4.1 server) and one disconnect log error
+  (`MojGame.stepHeight` after leaving a world).
 - Minecraft 26.4.1 was started for real with `./gradlew runClient` and QuantzMod loaded
   (`[QuantzMod] loaded 192 modules`, `[QuantzMod] client ready on 26.4.1`). Sessions confirmed
   the reworked UI (all 7 tabs, SETTINGS with every row and both diagnostic lines at 854x480,

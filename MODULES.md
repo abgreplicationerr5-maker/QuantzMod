@@ -178,7 +178,7 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `AUTO_GAPPLE` — Gapple at Low HP
 - `HOTBAR_TOTEM` — Hotbar Spare Totem
 - `NO_TOTEM_LOG` — Disconnect: No Totem
-- `PLAYER_AURA` — Player Aura **NEW**: Attacks the nearest non-friend player inside the real attack reach when the attack is ready and the target is in line of sight. Friends are skipped.
+- `PLAYER_AURA` — Player Aura **NEW**: Attacks the nearest non-friend player inside the real attack reach when the attack is ready and the target is in line of sight. Friends are skipped. Aims with a silent server-side look packet (no camera snap).
 - `PLAYER_WEAPON` — Player Aura: Pick Weapon **NEW**: While Player Aura is on, selects the best sword, axe or mace in the hotbar before attacking.
 - `AUTO_REFILL_ROCKETS` — Refill: Firework Rockets **NEW**: Fills an empty hotbar slot, or swaps the smallest firework rocket stack in the hotbar with a larger stack from the main inventory. A full hotbar without rockets is left alone.
 - `AUTO_REFILL_PEARLS` — Refill: Ender Pearls **NEW**: Fills an empty hotbar slot, or swaps a low ender pearl stack in the hotbar with a larger stack from the main inventory.
@@ -187,10 +187,10 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `AUTO_REFILL_XP` — Refill: XP Bottles **NEW**: Fills an empty hotbar slot, or swaps a low XP bottle stack in the hotbar with a larger stack from the main inventory.
 - `AUTO_REFILL_ECHEST` — Refill: Ender Chests **NEW**: Fills an empty hotbar slot, or swaps a low ender chest stack in the hotbar with a larger stack from the main inventory.
 - `AUTO_REFILL_OBSIDIAN` — Refill: Obsidian **NEW**: Fills an empty hotbar slot, or swaps a low obsidian stack in the hotbar with a larger stack from the main inventory.
-- `CRYSTAL_AURA` — Crystal Aura **NEW**: Attacks End Crystals near non-friend players when the hit is strong for them and safe for you. With an End Crystal in the main hand or offhand it also places one on obsidian or bedrock next to a target.
-- `SURROUND` — Surround **NEW**: Moves obsidian into the hotbar and fills the four sides around your feet while you stand still. Turns off when you jump or leave the hole, and gives back your hotbar slot.
-- `AUTO_XP` — Auto XP **NEW**: Throws XP Bottles while worn armor is under 95% after one piece drops under 85%. Pulls bottles from the main inventory into an empty hotbar slot, and gives back the slot and view pitch when done.
-- `CRITICALS` — Criticals **NEW**: Before each melee attack on the ground, jumps so the hit lands as a critical strike. Skips water, ladders, vines, scaffolding, cobwebs, sneaking and elytra.
+- `CRYSTAL_AURA` — Crystal Aura **NEW**: Attacks End Crystals near non-friend players when the hit is strong for them and safe for you. With an End Crystal in the main hand or offhand it also places one on obsidian or bedrock next to a target. Needs line of sight to the crystal, aims and swings with silent packets and waits the crystal delay (2 ticks Strict, 1 tick Relaxed).
+- `SURROUND` — Surround **NEW**: Moves obsidian into the hotbar and fills the four sides around your feet while you stand still. Turns off when you jump or leave the hole, and gives back your hotbar slot. Places only against solid neighbour block faces with a silent rotation, hand swing and 1 placement per tick in Strict mode.
+- `AUTO_XP` — Auto XP **NEW**: Throws XP Bottles while worn armor is under 95% after one piece drops under 85%. Pulls bottles from the main inventory into an empty hotbar slot, throws every 4 ticks with a silent look-down packet and gives back the hotbar slot when done.
+- `CRITICALS` — Criticals **NEW**: Packet mini-hop instead of a jump: Strict `0.0625 -> 0.04 -> 0.0` Y offsets, Relaxed `0.0625 -> 0.0`. On 26.3+ the offsets run across three ticks through the normal movement packet (one position packet per tick). Skips water, ladders, vines, scaffolding, cobwebs, sneaking, elytra and fast movement.
 - `AUTO_ARMOR` — Auto Armor **NEW**: Moves the best armor piece (netherite, diamond, iron, chainmail/turtle helmet, golden, leather) from the main inventory into an empty armor slot. Keeps an equipped elytra. One swap per tick.
 - `AUTO_TOOL` — Auto Tool **NEW**: While the attack key is held, selects the hotbar tool with the highest break speed for the block you look at, and restores your old slot when you let go.
 - `AUTO_RECONNECT` — Auto Reconnect **NEW**: On the disconnect screen, counts down the Reconnect Delay (default 5 s, set in SETTINGS) and joins the last server again. The countdown is drawn on the screen.
@@ -212,12 +212,12 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `AVG_SPEED` — Average Speed **NEW**: Shows total distance divided by session time in m/s.
 - `REGION_COORDS` — Region File **NEW**: Shows the region file coordinates (r.X.Z) for your position. Respects Hide Coordinates.
 - `FLIGHT` — Flight **NEW**: Creative-style flight: WASD and yaw at the Flight Speed setting (`flightSpeed`, default 1.0), Jump up, Sneak down, hover otherwise.
-- `ELYTRA_FLY` — Elytra Fly **NEW**: Elytra flight along the look direction without fireworks: Jump up, Sneak down, level otherwise. Speed setting `elytraSpeed` (default 1.8).
-- `NO_FALL` — No Fall **NEW**: While falling more than 2.5 blocks, tells the server you are on the ground, so fall damage does not start.
-- `ANTI_KB` — Anti Knockback **NEW**: Drops the server velocity packets aimed at you, so hits do not push you.
+- `ELYTRA_FLY` — Elytra Fly **NEW**: Elytra flight along the look direction without fireworks: Jump up, Sneak down. Speed setting `elytraSpeed` (0.8 to 2.5 b/t). Strict: gravity stays on, horizontal cap 1.4 b/t, glide sink -0.017 b/t when hovering, `START_FALL_FLYING` re-sync once per second. Relaxed: zero-gravity flight at 1.8 b/t (up to 2.5).
+- `NO_FALL` — No Fall **NEW**: Strict: ground-sync only when `fallDistance > 2.8` and the ground is under 1.2 blocks away, otherwise a water bucket or cobweb clutch from the hotbar. Relaxed: ground-sync while falling more than 2.5 blocks.
+- `ANTI_KB` — Anti Knockback **NEW**: Keeps Velocity % of the horizontal server velocity and 100% of the vertical part (15% horizontal in Strict, 0% = packet dropped in Relaxed).
 - `JESUS` — Jesus / Water Walk **NEW**: Lets you walk on water: keeps you at the surface with forward speed. Jump rises; Sneak still sinks and swims normally.
 - `STEP` — Step **NEW**: Raises step height to 1.0 block while on (vanilla 0.6), so you walk up full blocks.
-- `SCAFFOLD` — Scaffold **NEW**: While moving in the air, places a hotbar block under your feet (obsidian, ender chest, netherrack first, then any block), then gives back your hotbar slot.
+- `SCAFFOLD` — Scaffold **NEW**: While moving in the air, places a hotbar block under your feet (obsidian, ender chest, netherrack first, then any block), then gives back your hotbar slot. Places only against solid neighbour block faces with a silent rotation and hand swing, at most 1 block per tick in Strict mode.
 
 ## Keybinds
 
@@ -281,7 +281,7 @@ The 59 new modules from the first batch and what they do:
 - **Low Obsidian** (`LOW_OBSIDIAN`, ALERTS): Alerts when fewer than 16 obsidian are carried.
 - **Low XP Bottles** (`LOW_XP`, ALERTS): Alerts when fewer than 16 XP bottles are carried.
 - **Offhand Totem Missing** (`OFFHAND_NO_TOTEM`, ALERTS): Alerts when a totem is carried but none is in the offhand.
-- **Player Aura** (`PLAYER_AURA`, AUTO): Attacks the nearest non-friend player inside the real attack reach when the attack is ready and the target is in line of sight. Friends are skipped.
+- **Player Aura** (`PLAYER_AURA`, AUTO): Attacks the nearest non-friend player inside the real attack reach when the attack is ready and the target is in line of sight. Friends are skipped. Aims with a silent server-side look packet (no camera snap).
 - **Player Aura: Pick Weapon** (`PLAYER_WEAPON`, AUTO): While Player Aura is on, selects the best sword, axe or mace in the hotbar before attacking.
 - **Refill: Firework Rockets** (`AUTO_REFILL_ROCKETS`, AUTO): Fills an empty hotbar slot, or swaps the smallest firework rocket stack in the hotbar with a larger stack from the main inventory. A full hotbar without rockets is left alone.
 - **Refill: Ender Pearls** (`AUTO_REFILL_PEARLS`, AUTO): Fills an empty hotbar slot, or tops up a low ender pearl stack from the main inventory.
@@ -300,20 +300,20 @@ The 59 new modules from the first batch and what they do:
 
 The 21 new modules in the latest update:
 
-- **Crystal Aura** (`CRYSTAL_AURA`, AUTO): Attacks End Crystals near non-friend players when the hit is strong for them and safe for you (self-damage stays under the cap and cannot kill you). With an End Crystal in the main hand or offhand it also places one on obsidian or bedrock next to a target.
-- **Surround** (`SURROUND`, AUTO): Stand still and it fills the four sides around your feet with obsidian (pulling obsidian into the hotbar if needed). It turns off when you jump or leave the hole, and gives back your hotbar slot.
-- **Auto XP** (`AUTO_XP`, AUTO): Throws XP Bottles while worn armor is under 95% after one piece drops under 85%. It looks straight down while throwing and gives back the hotbar slot and view pitch when done.
-- **Criticals** (`CRITICALS`, AUTO): Jumps before each melee attack on the ground so the hit lands as a critical strike. Skips water, ladders, vines, scaffolding, cobwebs, sneaking and elytra.
+- **Crystal Aura** (`CRYSTAL_AURA`, AUTO): Attacks End Crystals near non-friend players when the hit is strong for them and safe for you (self-damage stays under the cap and cannot kill you). With an End Crystal in the main hand or offhand it also places one on obsidian or bedrock next to a target. Needs line of sight to the crystal, aims and swings with silent packets and waits the crystal delay (2 ticks Strict, 1 tick Relaxed).
+- **Surround** (`SURROUND`, AUTO): Stand still and it fills the four sides around your feet with obsidian (pulling obsidian into the hotbar if needed). It turns off when you jump or leave the hole, and gives back your hotbar slot. Places only against solid neighbour block faces with a silent rotation, hand swing and 1 placement per tick in Strict mode.
+- **Auto XP** (`AUTO_XP`, AUTO): Throws XP Bottles while worn armor is under 95% after one piece drops under 85%. It throws every 4 ticks with a silent look-down packet and gives back the hotbar slot when done.
+- **Criticals** (`CRITICALS`, AUTO): Packet mini-hop instead of a jump: Strict `0.0625 -> 0.04 -> 0.0` Y offsets, Relaxed `0.0625 -> 0.0`. On 26.3+ the offsets run across three ticks through the normal movement packet (one position packet per tick). Skips water, ladders, vines, scaffolding, cobwebs, sneaking, elytra and fast movement.
 - **Auto Armor** (`AUTO_ARMOR`, AUTO): Moves the best armor piece from the main inventory into an empty armor slot (netherite, diamond, iron, chainmail/turtle helmet, golden, leather). It keeps an equipped elytra and does one swap per tick.
 - **Auto Tool** (`AUTO_TOOL`, AUTO): While the attack key is held, selects the hotbar tool with the highest break speed for the targeted block, and restores your old slot when you let go.
 - **Auto Reconnect** (`AUTO_RECONNECT`, AUTO): On the disconnect screen, counts down the Reconnect Delay and joins the last server again. The countdown text is drawn on the screen.
-- **No Fall** (`NO_FALL`, TRAVEL): While falling more than 2.5 blocks, tells the server you are on the ground, so fall damage does not start.
-- **Anti Knockback** (`ANTI_KB`, TRAVEL): Drops the server velocity packets aimed at you, so hits do not push you.
+- **No Fall** (`NO_FALL`, TRAVEL): Strict: ground-sync only when `fallDistance > 2.8` and the ground is under 1.2 blocks away, otherwise a water bucket or cobweb clutch from the hotbar. Relaxed: ground-sync while falling more than 2.5 blocks.
+- **Anti Knockback** (`ANTI_KB`, TRAVEL): Keeps Velocity % of the horizontal server velocity and 100% of the vertical part (15% horizontal in Strict, 0% = packet dropped in Relaxed).
 - **Jesus / Water Walk** (`JESUS`, TRAVEL): Lets you walk on water: keeps you at the surface with forward speed. Jump rises; Sneak still sinks and swims normally.
 - **Step** (`STEP`, TRAVEL): Raises step height to 1.0 block while on (vanilla 0.6), so you walk up full blocks.
-- **Scaffold** (`SCAFFOLD`, TRAVEL): While moving in the air, places a hotbar block under your feet (obsidian, ender chest, netherrack first, then any block), then gives back your hotbar slot.
+- **Scaffold** (`SCAFFOLD`, TRAVEL): While moving in the air, places a hotbar block under your feet (obsidian, ender chest, netherrack first, then any block), then gives back your hotbar slot. Places only against solid neighbour block faces with a silent rotation and hand swing, at most 1 block per tick in Strict mode.
 - **Flight** (`FLIGHT`, TRAVEL): Creative-style flight at the Flight Speed setting (`flightSpeed`, default 1.0): WASD and yaw, Jump up, Sneak down, hover otherwise.
-- **Elytra Fly** (`ELYTRA_FLY`, TRAVEL): Elytra flight along the look direction without fireworks at the Elytra Speed setting (`elytraSpeed`, default 1.8): Jump up, Sneak down, level otherwise.
+- **Elytra Fly** (`ELYTRA_FLY`, TRAVEL): Elytra flight along the look direction without fireworks at the Elytra Speed setting (`elytraSpeed`, 0.8 to 2.5 b/t). Strict: gravity stays on, horizontal cap 1.4 b/t, glide sink -0.017 b/t when hovering, `START_FALL_FLYING` re-sync once per second. Relaxed: zero-gravity flight at 1.8 b/t (up to 2.5).
 - **New Chunks** (`NEW_CHUNKS`, WORLD): Marks chunks whose packet has no block entities (a sign of freshly generated terrain) and draws them as a faint teal overlay within 80 blocks.
 - **Hole ESP** (`HOLE_ESP`, WORLD): Scans a 13x13 area around you for 1x2 holes with an obsidian, ancient debris, crying obsidian or bedrock floor and four solid sides, and marks each one (green = bedrock only, gold = obsidian only, red = mixed).
 - **Tracers** (`TRACERS`, VISUAL): Draws a line from the screen center to every player within 128 blocks (green for friends, red for others). Players behind you get an edge marker.
@@ -335,3 +335,12 @@ The 21 new modules in the latest update:
 - `NO_FALL`, `ANTI_KB`, `FREECAM`, `SHULKER_PEEK`, `NO_RENDER` and `NEW_CHUNKS` use small client-side mixins. If a mixin does not match on a version, the module does nothing there; test on your version first.
 - Live check in Minecraft 26.4.1: refill on a full hotbar, Auto Eat (cooked beef over bread and chorus fruit), Auto Gapple (enchanted first), Auto Totem, and Mob Aura (reach, line of sight, weapon pick) all worked as described. `PLAYER_AURA` and `PLAYER_WEAPON` were then tested with a second player on a local 26.4.1 dedicated server: the hit landed, a friend in reach was skipped, and the attacks stopped when knockback pushed the target past the reach. `CRYSTAL_AURA` was watched placing a crystal on obsidian and hitting with it. Details and screenshots are in README.md.
 - Live check for the latest update (26.4.1): COORDS stays off on a fresh config; F9 turns it on and off (HUD shows `XYZ 9 -60 -19`); binding `PLAYER_GLOW` to `K` from the menu worked (`keybind: PLAYER_GLOW = K`, `bind.PLAYER_GLOW=75`), and `K` in game logged `PLAYER_GLOW enabled` and `PLAYER_GLOW disabled`; the trigger cycled through Shift + Left-Click, Hover key (K) and Middle-Click; the Coords key row captured `F10` and F10 toggled COORDS; Reconnect delay went 5 s -> 6 s -> 5 s; `FREECAM` on/off logged `freecam: on at 8 -60 -9` / `freecam: off at 8 -60 -9`. See README.md for the full list.
+
+## Anti-cheat bypass update (batch 3)
+
+- `SETTINGS` has three new rows: **Anti-Cheat Mode** (`Strict (2b2t/Grim)` = `acMode=0`, `Relaxed (6b6t/Vanilla)` = `acMode=1`), **Elytra Speed** (`elytraSpeed`, 0.8 to 2.5 b/t in steps of 0.05, default 1.35 Strict / 1.8 Relaxed) and **Velocity %** (`velocityPercent`, 0 to 100 in steps of 5, default 15 Strict / 0 Relaxed). Crystal Aura tick delay is saved as `crystalDelay` (2 Strict / 1 Relaxed). Cycling the mode follows the matching defaults and saves the file.
+- Silent server-side look packets (`ServerboundMovePlayerPacket.Rot` on 26.x, `PlayerMoveC2SPacket.LookAndOnGround` on 1.21.11) are sent before and after the action by `PLAYER_AURA`, `CRYSTAL_AURA`, `SURROUND`, `SCAFFOLD` and `AUTO_XP`; the visible camera does not move.
+- `SURROUND`, `SCAFFOLD` and `CRYSTAL_AURA` place only against solid neighbour block faces, send a hand swing packet and are capped at 1 placement per tick in Strict mode (2 in Relaxed mode).
+- `CRITICALS` uses the packet mini-hop above; on 26.3, 26.4 and 26.4.1 the vanilla server kicks on a second position packet in one tick (`Invalid move player packet received`), so `CriticalsSendMixin` carries the hop offsets through the normal movement packet on three ticks and `PLAYER_AURA` / `MOB_AURA` wait for that hop before the hit.
+- `ANTI_KB` calls `Core.scaleKnockback` from `AntiKnockbackMixin`: vertical velocity always stays at 100%, horizontal velocity is multiplied by Velocity % (at 0% the packet is dropped).
+- Live check in 26.4.1 (final build): Anti-Cheat Mode switched Strict -> Relaxed -> Strict with the log lines `anti-cheat mode: Relaxed (6b6t/Vanilla) (elytra 1.8 b/t, velocity 0%, crystal delay 1t)` and `anti-cheat mode: Strict (2b2t/Grim) (elytra 1.35 b/t, velocity 15%, crystal delay 2t)`; Elytra Speed went 1.35 -> 1.4 -> 1.45 -> 1.4 -> 1.35; Velocity % went 15 -> 20 -> 15; a NoAI husk was killed with `MOB_AURA` + `CRITICALS` in Strict mode (hits of 2.82 = 1.5 x 1.88 without criticals), no kick and no new log errors; the disconnect screen showed no `[QuantzMod]` error. See README.md for details and what was not tested live.

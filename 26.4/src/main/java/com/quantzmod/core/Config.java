@@ -14,7 +14,13 @@ public final class Config {
 	public int coordsKey = 298, bindTrigger = 0, reconnectDelay = 5;
 	/** Per-module keybinds: module -> GLFW key code. Saved as bind.<MODULE_ID>=<KEY_CODE>. */
 	public final Map<Module, Integer> binds = new EnumMap<>(Module.class);
-	public double flightSpeed = 1.0, elytraSpeed = 1.8;
+	public double flightSpeed = 1.0, elytraSpeed = 1.35;
+	/** Anti-cheat profile: 0 = Strict (2b2t/Grim), 1 = Relaxed (6b6t/Vanilla). Saved as acMode=. */
+	public int acMode = 0;
+	/** Percentage of horizontal knockback kept by Anti Knockback; vertical is always kept. */
+	public int velocityPercent = 15;
+	/** Ticks between Crystal Aura attack/place actions (2 in Strict mode, 1 in Relaxed mode). */
+	public int crystalDelay = 2;
 	private final Path file;
 
 	public Config(Path file) {
@@ -35,7 +41,10 @@ public final class Config {
 			disconnectHealth = number(p, "disconnectHealth", disconnectHealth, 2, 18);
 			zoomFov = number(p, "zoomFov", zoomFov, 30, 60);
 			flightSpeed = decimal(p, "flightSpeed", flightSpeed, 0.1, 10.0);
-			elytraSpeed = decimal(p, "elytraSpeed", elytraSpeed, 0.1, 10.0);
+			elytraSpeed = decimal(p, "elytraSpeed", elytraSpeed, 0.8, 2.5);
+			acMode = number(p, "acMode", acMode, 0, 1);
+			velocityPercent = number(p, "velocityPercent", velocityPercent, 0, 100);
+			crystalDelay = number(p, "crystalDelay", crystalDelay, 1, 10);
 			coordsKey = Core.keyCode(p.getProperty("coordsKey", ""), coordsKey);
 			bindTrigger = number(p, "bindTrigger", bindTrigger, 0, 3);
 			reconnectDelay = number(p, "reconnectDelay", reconnectDelay, 1, 60);
@@ -84,6 +93,9 @@ public final class Config {
 		p.setProperty("coordsKey", Core.keyName(coordsKey));
 		p.setProperty("bindTrigger", "" + bindTrigger);
 		p.setProperty("reconnectDelay", "" + reconnectDelay);
+		p.setProperty("acMode", "" + acMode);
+		p.setProperty("velocityPercent", "" + velocityPercent);
+		p.setProperty("crystalDelay", "" + crystalDelay);
 		for (Map.Entry<Module, Integer> e : binds.entrySet()) p.setProperty("bind." + e.getKey().name(), "" + e.getValue());
 		try (Writer w = Files.newBufferedWriter(file)) {
 			p.store(w, "QuantzMod");

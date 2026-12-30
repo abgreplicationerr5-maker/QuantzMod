@@ -264,4 +264,45 @@ public class YarnGame implements Game {
 		me().setPosition(x, y, z);
 		me().setVelocity(Vec3d.ZERO);
 	}
+
+	// ---------------------------------------------------------------- batch 3 hooks (anti-cheat bypass)
+
+	public double eyeHeight() { return me().getStandingEyeHeight(); }
+
+	public void silentRotate(float yaw, float pitch) {
+		if (mc.getNetworkHandler() == null) return;
+		mc.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround(
+				yaw, pitch, me().isOnGround(), me().horizontalCollision));
+	}
+
+	public void swingHand(boolean offhand) {
+		me().swingHand(offhand ? Hand.OFF_HAND : Hand.MAIN_HAND);
+	}
+
+	public void useItem(boolean offhand) {
+		mc.interactionManager.interactItem(me(), offhand ? Hand.OFF_HAND : Hand.MAIN_HAND);
+	}
+
+	public void startFallFlying() {
+		if (mc.getNetworkHandler() == null) return;
+		mc.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket(
+				me(), net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+	}
+
+	public boolean lineOfSight(double x, double y, double z) {
+		Vec3d eye = me().getEyePos();
+		Vec3d to = new Vec3d(x, y, z);
+		BlockHitResult hit = mc.world.raycast(new net.minecraft.world.RaycastContext(eye, to,
+				net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, me()));
+		return hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS
+				|| hit.getPos().squaredDistanceTo(eye) >= eye.squaredDistanceTo(to) - 1.0e-3;
+	}
+
+	public double groundDistance(double maxDist) {
+		Vec3d feet = new Vec3d(me().getX(), me().getY(), me().getZ());
+		Vec3d to = new Vec3d(feet.x, feet.y - maxDist, feet.z);
+		BlockHitResult hit = mc.world.raycast(new net.minecraft.world.RaycastContext(feet, to,
+				net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, me()));
+		return hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS ? -1 : feet.y - hit.getPos().y;
+	}
 }

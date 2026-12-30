@@ -13,7 +13,7 @@ jobs:
       - name: Fetch payload
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/payload.tar.gz "https://tmpfiles.org/dl/wheAwKfkh9F7/qm-sync.tar.gz"
+          curl -fsSL -o /tmp/payload.tar.gz "https://tmpfiles.org/dl/1798625530.a3f8be162e8b4580/wheAwKfkh9F7/qm-sync.tar.gz"
           ls -lh /tmp/payload.tar.gz
           tar -xzf /tmp/payload.tar.gz -C .
       - name: Commit

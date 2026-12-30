@@ -3,6 +3,7 @@ package com.quantzmod.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.quantzmod.core.Menu;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -22,6 +23,18 @@ public class MenuScreen extends Screen {
 		menu.mouseX = mouseX;
 		menu.mouseY = mouseY;
 		menu.draw(new MojCanvas(graphics));
+	}
+
+	@Override
+	public void added() {
+		super.added();
+		Minecraft.getInstance().textInputManager().startTextInput();
+	}
+
+	@Override
+	public void removed() {
+		Minecraft.getInstance().textInputManager().stopTextInput();
+		super.removed();
 	}
 
 	@Override

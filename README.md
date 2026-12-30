@@ -68,8 +68,44 @@ totem, highway yaw lock and travel calculators.
   are logged with the `[QuantzMod]` prefix.
 - If glow modules are on but the mixin hook never ran, the log says so after 600 ticks.
 
+### Real in-game screenshots (Minecraft 26.4.1)
+
+These screenshots were not drawn or mocked. They were captured from the real dev client
+(`./gradlew runClient`, Fabric Loader 0.20.1) running Minecraft 26.4.1 with QuantzMod loaded
+in a singleplayer world. The virtual machine had no GPU, so the game rendered through Mesa
+lavapipe (software Vulkan) on a 1920x1080 virtual X display; the game window was 854x480 at
+about 4 FPS. Each image is the game window cropped from the 1920x1080 screen capture (854x480, GUI scale 2).
+The PNG files are in `docs/screenshots/` in the project folder; the list below names them.
+
+| File | What it shows |
+| --- | --- |
+| `docs/screenshots/01_title.png` | Title screen, `Minecraft 26.4.1 (Modded)` |
+| `docs/screenshots/02_world_select.png` | Singleplayer world list |
+| `docs/screenshots/03_ingame_hud.png` | In a world: QuantzMod watermark and XYZ readout (top left) with the vanilla hotbar |
+| `docs/screenshots/04_menu_visual.png` | Click GUI, VISUAL tab, hover on a card |
+| `docs/screenshots/05_menu_hud.png` | HUD tab, Coordinates on, footer hover text |
+| `docs/screenshots/06_menu_items.png` | ITEMS tab |
+| `docs/screenshots/07_menu_world.png` | WORLD tab (1 / 8 pages) |
+| `docs/screenshots/08_menu_alerts.png` | ALERTS tab |
+| `docs/screenshots/09_menu_auto.png` | AUTO tab |
+| `docs/screenshots/10_menu_travel.png` | TRAVEL tab |
+| `docs/screenshots/11_menu_settings.png` | SETTINGS tab (accent color, disconnect health, zoom FOV, debug logging) |
+| `docs/screenshots/12_menu_settings_rainbow.png` | Accent color switched to Rainbow in the running game |
+| `docs/screenshots/13_menu_search_no_match.png` | Search box focused, `aura` typed, no match in VISUAL tab |
+| `docs/screenshots/14_menu_hud_fps_on.png` | HUD tab after clicking FPS: card ON, footer `FPS ON` |
+| `docs/screenshots/15_ingame_hud_fps.png` | Back in the world: HUD now shows `4 FPS`, watermark uses the Rainbow accent |
+| `docs/screenshots/16_death_screen.png` | Death screen while a zombie killed the idle player; the HUD still draws |
+
 ### Build workarounds in this version
 
+- 26.3 / 26.4 / 26.4.1: the `EntityRenderer.shouldRender` mixin hook now takes
+  `float partialTick` as the last parameter, matching the new method signature. The old
+  descriptor made Minecraft crash while applying the mixin (`Invalid descriptor`).
+- 26.1 / 26.1.2 / 26.2 / 26.3 / 26.4 / 26.4.1: `MenuScreen` starts and stops SDL3 text input
+  in `added()` / `removed()` (`textInputManager().startTextInput()` on 26.1 - 26.2,
+  `startTextInput(this)` / `stopTextInput(this)` on 26.3+). Minecraft 26.x uses SDL3 text
+  input, so `charTyped` only fires while text input is started; without this call the search
+  box focused but typing did nothing.
 - 26.4 / 26.4.1: `LivingEntity.swing` now takes three arguments
   (`swing(hand, SwingAnimation.DEFAULT, false)`); `MojGame.attack` is updated.
 - 26.3: uses `InputConstants.Type.KEYBOARD` for key mappings and the three-argument swing call.
@@ -120,10 +156,18 @@ and build log as workflow artifacts.
 
 ## Verification and limits
 
-- All 7 version folders were compiled with Gradle in this workspace. The build was **not**
-  launched in Minecraft here (no display/game session), so in-game behavior, mixin glow
-  rendering, mouse/keyboard input and GUI layout were not visually checked. Test in a local
-  world first and keep backups.
+- All 7 version folders were compiled with Gradle in this workspace.
+- Minecraft 26.4.1 was started for real with `./gradlew runClient` and QuantzMod loaded
+  (`[QuantzMod] loaded 171 modules`, `[QuantzMod] client ready on 26.4.1`). The session
+  confirmed: title screen, world load, HUD drawing, RAlt opening the menu, all 7 module tabs,
+  SETTINGS, accent color change, search typing, toggling a module (FPS) and its HUD readout,
+  and the HUD surviving the death screen. See `docs/screenshots/`.
+- Only 26.4.1 was run in-game. The 1.21.11 / 26.1 / 26.1.2 / 26.2 / 26.3 / 26.4 folders were
+  compiled and statically checked against their Minecraft jars, but not launched in a game
+  session here. Test them in a local world first and keep backups.
+- Glow/highlight rendering and combat modules were not triggered during the 26.4.1 session;
+  the SETTINGS tab still showed `Glow hooks: outline not run, color not run` in that short run.
+  Test those on a local server. Keep in mind that mixin behavior can differ between versions.
 - Finders only see block entities in loaded chunks inside render distance.
 - The client only knows what the vanilla client knows; modules do not bypass server-side checks.
 - `Player Aura` attacks players who are not on your friend list. Use it only where allowed.

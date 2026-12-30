@@ -100,17 +100,17 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `LECTERN_FINDER` — Lecterns **NEW**: Finds lecterns in loaded chunks with direction, distance and coordinates.
 - `JUKEBOX_FINDER` — Jukeboxes **NEW**: Finds jukeboxes in loaded chunks with direction, distance and coordinates.
 - `CONDUIT_FINDER` — Conduits **NEW**: Finds conduits in loaded chunks with direction, distance and coordinates.
-- `CAMPFIRE_FINDER` — Campfires **NEW**: Finds campfires and soul campfires in loaded chunks.
-- `TRIAL_SPAWNER_FINDER` — Trial Spawners **NEW**: Finds trial spawners in loaded chunks.
-- `BANNER_FINDER` — Banners **NEW**: Finds banners in loaded chunks, which often mark bases and stash rooms.
-- `SKULL_FINDER` — Skulls & Heads **NEW**: Finds player heads and skulls in loaded chunks.
-- `BED_FINDER` — Beds **NEW**: Finds beds in loaded chunks.
-- `BELL_FINDER` — Bells **NEW**: Finds bells in loaded chunks.
-- `COMPARATOR_FINDER` — Comparators **NEW**: Finds comparators in loaded chunks.
-- `DAYLIGHT_FINDER` — Daylight Detectors **NEW**: Finds daylight detectors in loaded chunks.
-- `CHISELED_BOOKSHELF_FINDER` — Chiseled Bookshelves **NEW**: Finds chiseled bookshelves in loaded chunks.
-- `POT_FINDER` — Decorated Pots **NEW**: Finds decorated pots in loaded chunks.
-- `KITCHEN_FINDER` — Smokers & Blast Furnaces **NEW**: Finds smokers and blast furnaces in loaded chunks.
+- `CAMPFIRE_FINDER` — Campfires **NEW**: Finds campfires and soul campfires in loaded chunks with direction, distance and coordinates.
+- `TRIAL_SPAWNER_FINDER` — Trial Spawners **NEW**: Finds trial spawners in loaded chunks with direction, distance and coordinates.
+- `BANNER_FINDER` — Banners **NEW**: Finds banners in loaded chunks with direction, distance and coordinates.
+- `SKULL_FINDER` — Skulls & Heads **NEW**: Finds player heads and skulls in loaded chunks with direction, distance and coordinates.
+- `BED_FINDER` — Beds **NEW**: Finds beds in loaded chunks with direction, distance and coordinates.
+- `BELL_FINDER` — Bells **NEW**: Finds bells in loaded chunks with direction, distance and coordinates.
+- `COMPARATOR_FINDER` — Comparators **NEW**: Finds comparators in loaded chunks with direction, distance and coordinates.
+- `DAYLIGHT_FINDER` — Daylight Detectors **NEW**: Finds daylight detectors in loaded chunks with direction, distance and coordinates.
+- `CHISELED_BOOKSHELF_FINDER` — Chiseled Bookshelves **NEW**: Finds chiseled bookshelves in loaded chunks with direction, distance and coordinates.
+- `POT_FINDER` — Decorated Pots **NEW**: Finds decorated pots in loaded chunks with direction, distance and coordinates.
+- `KITCHEN_FINDER` — Smokers & Blast Furnaces **NEW**: Finds smokers and blast furnaces in loaded chunks with direction, distance and coordinates.
 
 ### ALERTS (34)
 
@@ -171,15 +171,15 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `AUTO_GAPPLE` — Gapple at Low HP
 - `HOTBAR_TOTEM` — Hotbar Spare Totem
 - `NO_TOTEM_LOG` — Disconnect: No Totem
-- `PLAYER_AURA` — Player Aura **NEW**: Attacks the nearest non-friend player in 3.5-block reach when the attack is ready. Friends are skipped.
-- `PLAYER_WEAPON` — Player Aura: Pick Weapon **NEW**: While Player Aura is on, selects the first sword or axe in the hotbar before attacking.
-- `AUTO_REFILL_ROCKETS` — Refill: Firework Rockets **NEW**: If no firework rockets are in the hotbar, moves a stack from the main inventory into an empty hotbar slot.
-- `AUTO_REFILL_PEARLS` — Refill: Ender Pearls **NEW**: Keeps ender pearls in the hotbar; only fills empty hotbar slots.
-- `AUTO_REFILL_GAPS` — Refill: Golden Apples **NEW**: Keeps golden or enchanted golden apples in the hotbar; only fills empty hotbar slots.
-- `AUTO_REFILL_FOOD` — Refill: Food **NEW**: Keeps any food item in the hotbar; only fills empty hotbar slots.
-- `AUTO_REFILL_XP` — Refill: XP Bottles **NEW**: Keeps XP bottles in the hotbar; only fills empty hotbar slots.
-- `AUTO_REFILL_ECHEST` — Refill: Ender Chests **NEW**: Keeps ender chests in the hotbar; only fills empty hotbar slots.
-- `AUTO_REFILL_OBSIDIAN` — Refill: Obsidian **NEW**: Keeps obsidian in the hotbar; only fills empty hotbar slots.
+- `PLAYER_AURA` — Player Aura **NEW**: Attacks the nearest non-friend player inside the real attack reach when the attack is ready and the target is in line of sight. Friends are skipped.
+- `PLAYER_WEAPON` — Player Aura: Pick Weapon **NEW**: While Player Aura is on, selects the best sword, axe or mace in the hotbar before attacking.
+- `AUTO_REFILL_ROCKETS` — Refill: Firework Rockets **NEW**: Fills an empty hotbar slot, or swaps the smallest firework rocket stack in the hotbar with a larger stack from the main inventory. A full hotbar without rockets is left alone.
+- `AUTO_REFILL_PEARLS` — Refill: Ender Pearls **NEW**: Fills an empty hotbar slot, or swaps a low ender pearl stack in the hotbar with a larger stack from the main inventory.
+- `AUTO_REFILL_GAPS` — Refill: Golden Apples **NEW**: Fills an empty hotbar slot, or swaps a low golden or enchanted golden apple stack in the hotbar with a larger stack from the main inventory.
+- `AUTO_REFILL_FOOD` — Refill: Food **NEW**: Fills an empty hotbar slot, or swaps a low food stack in the hotbar with a larger stack from the main inventory.
+- `AUTO_REFILL_XP` — Refill: XP Bottles **NEW**: Fills an empty hotbar slot, or swaps a low XP bottle stack in the hotbar with a larger stack from the main inventory.
+- `AUTO_REFILL_ECHEST` — Refill: Ender Chests **NEW**: Fills an empty hotbar slot, or swaps a low ender chest stack in the hotbar with a larger stack from the main inventory.
+- `AUTO_REFILL_OBSIDIAN` — Refill: Obsidian **NEW**: Fills an empty hotbar slot, or swaps a low obsidian stack in the hotbar with a larger stack from the main inventory.
 
 ### TRAVEL (14)
 
@@ -245,15 +245,15 @@ All 59 new modules and what they do:
 - **Low Obsidian** (`LOW_OBSIDIAN`, ALERTS): Alerts when fewer than 16 obsidian are carried.
 - **Low XP Bottles** (`LOW_XP`, ALERTS): Alerts when fewer than 16 XP bottles are carried.
 - **Offhand Totem Missing** (`OFFHAND_NO_TOTEM`, ALERTS): Alerts when a totem is carried but none is in the offhand.
-- **Player Aura** (`PLAYER_AURA`, AUTO): Attacks the nearest non-friend player in 3.5-block reach when the attack is ready. Friends are skipped.
-- **Player Aura: Pick Weapon** (`PLAYER_WEAPON`, AUTO): While Player Aura is on, selects the first sword or axe in the hotbar before attacking.
-- **Refill: Firework Rockets** (`AUTO_REFILL_ROCKETS`, AUTO): If no firework rockets are in the hotbar, moves a stack from the main inventory into an empty hotbar slot.
-- **Refill: Ender Pearls** (`AUTO_REFILL_PEARLS`, AUTO): Keeps ender pearls in the hotbar; only fills empty hotbar slots.
-- **Refill: Golden Apples** (`AUTO_REFILL_GAPS`, AUTO): Keeps golden or enchanted golden apples in the hotbar; only fills empty hotbar slots.
-- **Refill: Food** (`AUTO_REFILL_FOOD`, AUTO): Keeps any food item in the hotbar; only fills empty hotbar slots.
-- **Refill: XP Bottles** (`AUTO_REFILL_XP`, AUTO): Keeps XP bottles in the hotbar; only fills empty hotbar slots.
-- **Refill: Ender Chests** (`AUTO_REFILL_ECHEST`, AUTO): Keeps ender chests in the hotbar; only fills empty hotbar slots.
-- **Refill: Obsidian** (`AUTO_REFILL_OBSIDIAN`, AUTO): Keeps obsidian in the hotbar; only fills empty hotbar slots.
+- **Player Aura** (`PLAYER_AURA`, AUTO): Attacks the nearest non-friend player inside the real attack reach when the attack is ready and the target is in line of sight. Friends are skipped.
+- **Player Aura: Pick Weapon** (`PLAYER_WEAPON`, AUTO): While Player Aura is on, selects the best sword, axe or mace in the hotbar before attacking.
+- **Refill: Firework Rockets** (`AUTO_REFILL_ROCKETS`, AUTO): Fills an empty hotbar slot, or swaps the smallest firework rocket stack in the hotbar with a larger stack from the main inventory. A full hotbar without rockets is left alone.
+- **Refill: Ender Pearls** (`AUTO_REFILL_PEARLS`, AUTO): Fills an empty hotbar slot, or tops up a low ender pearl stack from the main inventory.
+- **Refill: Golden Apples** (`AUTO_REFILL_GAPS`, AUTO): Fills an empty hotbar slot, or tops up a low golden or enchanted golden apple stack from the main inventory.
+- **Refill: Food** (`AUTO_REFILL_FOOD`, AUTO): Fills an empty hotbar slot, or tops up a low food stack from the main inventory.
+- **Refill: XP Bottles** (`AUTO_REFILL_XP`, AUTO): Fills an empty hotbar slot, or tops up a low XP bottle stack from the main inventory.
+- **Refill: Ender Chests** (`AUTO_REFILL_ECHEST`, AUTO): Fills an empty hotbar slot, or swaps a low ender chest stack for a larger one from the main inventory.
+- **Refill: Obsidian** (`AUTO_REFILL_OBSIDIAN`, AUTO): Fills an empty hotbar slot, or swaps a low obsidian stack for a larger one from the main inventory.
 - **Waypoint Distance** (`WAYPOINT_DISTANCE`, TRAVEL): Shows distance to your waypoint in the current dimension.
 - **Waypoint Height Diff** (`WAYPOINT_DY`, TRAVEL): Shows height difference to your waypoint in blocks.
 - **Death Distance** (`DEATH_DISTANCE`, TRAVEL): Shows distance to your last recorded death point in the current dimension.
@@ -261,3 +261,13 @@ All 59 new modules and what they do:
 - **Death Bearing** (`DEATH_BEARING`, TRAVEL): Shows compass heading and degrees from you to your death point.
 - **Average Speed** (`AVG_SPEED`, TRAVEL): Shows total distance divided by session time in m/s.
 - **Region File** (`REGION_COORDS`, TRAVEL): Shows the region file coordinates (r.X.Z) for your position. Respects Hide Coordinates.
+
+## Anarchy fixes (current build)
+
+- `PLAYER_AURA` and `MOB_AURA` use the real attack reach from the game (`entityInteractionRange`) and skip targets without line of sight. `MOB_AURA` still leaves endermen and piglins alone.
+- `PLAYER_WEAPON` and `AUTO_WEAPON` pick the best sword, axe or mace in the hotbar (netherite sword, diamond sword, netherite axe, ...), not the first one.
+- All 7 refill modules fill an empty hotbar slot first, then swap the smallest matching hotbar stack with a larger stack from the main inventory. A full hotbar without the item is left alone.
+- `AUTO_EAT` picks safe food by saturation order (golden carrot, cooked beef, cooked porkchop, rabbit stew, cooked mutton, ...), skips chorus fruit, pufferfish, spider eye, poisonous potato, rotten flesh, raw chicken and suspicious stew, and pulls food from the main inventory into the held slot when the hotbar has none. Golden apples are left for `AUTO_GAPPLE`.
+- `AUTO_GAPPLE` uses an enchanted golden apple before a normal golden apple. If no golden apple is left and `AUTO_EAT` is on, it eats normal food instead.
+- `AUTO_TOTEM` does nothing in creative or spectator mode. Only one inventory swap runs per tick across `AUTO_TOTEM`, `HOTBAR_TOTEM`, `HOTBAR_REFILL`, the refill modules and `AUTO_EAT`.
+- Live check in Minecraft 26.4.1: refill on a full hotbar, Auto Eat (cooked beef over bread and chorus fruit), Auto Gapple (enchanted first), Auto Totem, and Mob Aura (reach, line of sight, weapon pick) all worked as described. `PLAYER_AURA` needs a second player and was not tested live. Details and screenshots are in README.md.

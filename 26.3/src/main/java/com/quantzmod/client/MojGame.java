@@ -129,6 +129,13 @@ public class MojGame implements Game {
 		me().swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
 	}
 
+	public double attackRange() { return me().entityInteractionRange(); }
+
+	public boolean canSee(int entityId) {
+		Entity target = mc.level.getEntity(entityId);
+		return target != null && me().hasLineOfSight(target);
+	}
+
 	public void nightVision(boolean on) {
 		MobEffectInstance now = me().getEffect(MobEffects.NIGHT_VISION);
 		if (on && now == null) {

@@ -40,6 +40,10 @@ public interface Game {
 	void disconnect(String reason);
 	void respawn();
 	boolean attackReady();
+	/** Real attack reach in blocks for the local player (vanilla survival: 3.0). */
+	double attackRange();
+	/** True when the local player can see the entity with this network id. */
+	boolean canSee(int entityId);
 	void attack(int entityId);
 	void nightVision(boolean on);
 	int fov();

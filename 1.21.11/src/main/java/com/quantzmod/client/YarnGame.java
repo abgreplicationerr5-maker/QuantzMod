@@ -129,6 +129,13 @@ public class YarnGame implements Game {
 		me().swingHand(net.minecraft.util.Hand.MAIN_HAND);
 	}
 
+	public double attackRange() { return me().getEntityInteractionRange(); }
+
+	public boolean canSee(int entityId) {
+		Entity target = mc.world.getEntityById(entityId);
+		return target != null && me().canSee(target);
+	}
+
 	public void nightVision(boolean on) {
 		StatusEffectInstance now = me().getStatusEffect(StatusEffects.NIGHT_VISION);
 		if (on && now == null) {

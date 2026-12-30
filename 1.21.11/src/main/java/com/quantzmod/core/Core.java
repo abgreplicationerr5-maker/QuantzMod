@@ -4,10 +4,21 @@ import com.quantzmod.core.Game.*;
 import java.nio.file.Path;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.function.ToIntFunction;
 
 public final class Core {
 	public static final String[] COLOR_NAMES = {"Aurora", "Rainbow", "Mint", "Violet", "Pink", "Gold", "Red", "White"};
 	private static final int[] COLORS = {0, 0, 0x35F2C0, 0xA78BFA, 0xFF79C6, 0xFFD166, 0xFF5C5C, 0xFFFFFF};
+	/** Safe foods for Auto Eat, best saturation first. Golden apples are kept for Auto Gapple. */
+	private static final String[] FOOD_ORDER = {
+			"golden_carrot", "cooked_beef", "cooked_porkchop", "rabbit_stew", "cooked_mutton", "cooked_salmon",
+			"cooked_chicken", "bread", "baked_potato", "cooked_cod", "carrot", "apple", "melon_slice",
+			"sweet_berries", "glow_berries", "beetroot", "dried_kelp", "potato", "beetroot_soup", "mushroom_stew"
+	};
+	/** Chorus fruit teleports you, and these foods give hunger or poison. Auto Eat skips them. */
+	private static final Set<String> UNSAFE_FOOD = Set.of("minecraft:chorus_fruit", "minecraft:pufferfish", "minecraft:spider_eye",
+			"minecraft:poisonous_potato", "minecraft:rotten_flesh", "minecraft:raw_chicken", "minecraft:suspicious_stew",
+			"minecraft:golden_apple", "minecraft:enchanted_golden_apple");
 
 	public final Game game;
 	public final Config config;
@@ -31,7 +42,7 @@ public final class Core {
 	private String lastDimension = "";
 	private int ticks, lastTotems = -1, savedFov = -1;
 	private float lockedYaw = Float.NaN;
-	private boolean dead, eating, nightVision;
+	private boolean dead, eating, nightVision, swappedThisTick;
 
 	public Core(Game game, Path configFile) {
 		this.game = game;
@@ -118,6 +129,7 @@ public final class Core {
 			return;
 		}
 		ticks++;
+		swappedThisTick = false;
 		safe("snapshot", () -> { snapshot(); return true; });
 		safe("world", this::updateWorld);
 		safe("death", this::updateDeath);
@@ -272,18 +284,24 @@ public final class Core {
 		return true;
 	}
 
+	/** One inventory action per tick, so swap packets never pile up. */
+	private void quickSwap(int from, int to) {
+		game.swap(from, to);
+		swappedThisTick = true;
+	}
+
 	private boolean inventory() {
 		int totems = count("minecraft:totem_of_undying");
 		if (on(Module.TOTEM_POP) && lastTotems > totems && !game.screenOpen()) {
 			game.message("Totem used or moved. " + totems + " left", false);
 		}
 		lastTotems = totems;
-		if (game.screenOpen() || dead || ticks % 2 != 0) return false;
-		if (on(Module.AUTO_TOTEM) && !game.item(40).id().equals("minecraft:totem_of_undying")) {
+		if (game.screenOpen() || dead || ticks % 2 != 0 || swappedThisTick) return false;
+		if (on(Module.AUTO_TOTEM) && !game.invulnerable() && !game.item(40).id().equals("minecraft:totem_of_undying")) {
 			for (int i = 0; i < 36; i++) {
 				if (game.item(i).id().equals("minecraft:totem_of_undying")) {
 					Log.debug("auto totem from slot " + i);
-					game.swap(i, 40);
+					quickSwap(i, 40);
 					return false; // one inventory action per tick
 				}
 			}
@@ -296,24 +314,29 @@ public final class Core {
 				if (!game.item(to).empty()) continue;
 				for (int i = 9; i < 36; i++) {
 					if (game.item(i).id().equals("minecraft:totem_of_undying")) {
-						game.swap(i, to);
+						quickSwap(i, to);
 						return false;
 					}
 				}
 				break;
 			}
 		}
-		if (on(Module.HOTBAR_REFILL)) {
+		if (on(Module.HOTBAR_REFILL) && !eating) {
 			int slot = game.selectedSlot();
 			Item held = game.item(slot);
 			if (!held.empty() && held.max() == 0 && held.count() <= 8) {
+				int best = -1, bestCount = held.count();
 				for (int i = 9; i < 36; i++) {
 					Item other = game.item(i);
-					if (other.id().equals(held.id()) && other.count() > held.count()) {
-						Log.debug("refill " + held.id() + " from slot " + i);
-						game.swap(i, slot);
-						break;
+					if (other.id().equals(held.id()) && other.count() > bestCount) {
+						best = i;
+						bestCount = other.count();
 					}
+				}
+				if (best >= 0) {
+					Log.debug("refill " + held.id() + " from slot " + best);
+					quickSwap(best, slot);
+					return false;
 				}
 			}
 		}
@@ -328,67 +351,167 @@ public final class Core {
 	}
 
 	/**
-	 * Keeps one stack of a wanted item in the hotbar. It only fills an empty hotbar
-	 * slot, so items the player placed in the hotbar are never moved.
+	 * Keeps a full stack of a wanted item in the hotbar. It fills an empty hotbar slot, or
+	 * swaps the smallest matching hotbar stack with a larger one from the main inventory.
+	 * A full hotbar without the item is left alone, so placed items are never displaced.
 	 */
 	private boolean refillHotbar(String label, java.util.function.Predicate<Item> wanted) {
-		for (int i = 0; i < 9; i++) if (wanted.test(game.item(i))) return false;
-		int to = -1;
-		for (int i = 8; i >= 0; i--) {
-			if (game.item(i).empty()) {
-				to = i;
-				break;
+		int low = -1, lowCount = Integer.MAX_VALUE;
+		int sel = game.selectedSlot();
+		if (sel >= 0 && sel < 9 && wanted.test(game.item(sel))) {
+			low = sel;
+			lowCount = game.item(sel).count();
+		}
+		for (int i = 0; i < 9; i++) {
+			Item it = game.item(i);
+			if (wanted.test(it) && it.count() < lowCount) {
+				low = i;
+				lowCount = it.count();
 			}
 		}
-		if (to < 0) return false;
-		for (int i = 9; i < 36; i++) {
-			if (wanted.test(game.item(i))) {
-				Log.debug("auto refill " + label + " from slot " + i + " to hotbar slot " + to);
-				game.swap(i, to);
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private boolean autoEat() {
-		boolean free = !dead && !game.screenOpen();
-		boolean gapple = free && on(Module.AUTO_GAPPLE) && game.health() <= 10;
-		boolean hungry = free && on(Module.AUTO_EAT) && game.food() <= 14;
-		java.util.function.Predicate<Item> wanted = gapple ? i -> i.id().endsWith("golden_apple") : Item::food;
-		if ((gapple || hungry) && !wanted.test(game.item(game.selectedSlot()))) {
-			for (int i = 0; i < 9; i++) {
-				if (wanted.test(game.item(i))) {
-					game.selectSlot(i);
+		if (low < 0) {
+			for (int i = 8; i >= 0; i--) {
+				if (game.item(i).empty()) {
+					low = i;
+					lowCount = 0;
 					break;
 				}
 			}
+			if (low < 0) return false;
 		}
-		eating = (gapple || hungry) && wanted.test(game.item(game.selectedSlot()));
+		int best = -1, bestCount = lowCount;
+		for (int i = 9; i < 36; i++) {
+			Item it = game.item(i);
+			if (wanted.test(it) && it.count() > bestCount) {
+				best = i;
+				bestCount = it.count();
+			}
+		}
+		if (best < 0) return false;
+		Log.debug("auto refill " + label + " from slot " + best + " to hotbar slot " + low);
+		quickSwap(best, low);
+		return true;
+	}
+
+	private static boolean isGapple(String id) {
+		return id.equals("minecraft:enchanted_golden_apple") || id.equals("minecraft:golden_apple");
+	}
+
+	/** Lower is better: enchanted golden apple first, then golden apple, then -1 (not a gapple). */
+	private static int gappleRank(Item i) {
+		if (i.id().equals("minecraft:enchanted_golden_apple")) return 0;
+		if (i.id().equals("minecraft:golden_apple")) return 1;
+		return -1;
+	}
+
+	/** Lower is better. Unsafe foods and golden apples return -1. Other modded food is allowed last. */
+	private static int foodRank(Item i) {
+		if (!i.food() || UNSAFE_FOOD.contains(i.id())) return -1;
+		String id = i.id().startsWith("minecraft:") ? i.id().substring(10) : i.id();
+		for (int k = 0; k < FOOD_ORDER.length; k++) if (FOOD_ORDER[k].equals(id)) return k;
+		return FOOD_ORDER.length;
+	}
+
+	/** Best slot in [from, to) by rank, or -1. The selected slot wins ties when it is inside the range. */
+	private int bestSlot(int from, int to, ToIntFunction<Item> rank) {
+		int best = -1, bestRank = Integer.MAX_VALUE;
+		int sel = game.selectedSlot();
+		if (sel >= from && sel < to) {
+			int r = rank.applyAsInt(game.item(sel));
+			if (r >= 0) {
+				best = sel;
+				bestRank = r;
+			}
+		}
+		for (int i = from; i < to; i++) {
+			int r = rank.applyAsInt(game.item(i));
+			if (r >= 0 && r < bestRank) {
+				best = i;
+				bestRank = r;
+			}
+		}
+		return best;
+	}
+
+	/** Moves a wanted item from the main inventory into the selected hotbar slot. */
+	private int pullToHotbar(ToIntFunction<Item> rank) {
+		if (swappedThisTick) return -1;
+		int from = bestSlot(9, 36, rank);
+		if (from < 0) return -1;
+		int to = game.selectedSlot();
+		if (to < 0 || to > 8) return -1;
+		Log.debug("auto eat: move " + game.item(from).id() + " from slot " + from + " to slot " + to);
+		quickSwap(from, to);
+		return to;
+	}
+
+	private boolean autoEat() {
+		boolean free = !dead && !game.screenOpen() && !game.invulnerable();
+		boolean wantGapple = free && on(Module.AUTO_GAPPLE) && game.health() <= 10;
+		boolean wantFood = free && on(Module.AUTO_EAT) && game.food() <= 14;
+		eating = false;
+		if (!wantGapple && !wantFood) return false;
+		ToIntFunction<Item> rank = Core::gappleRank;
+		if (wantGapple) {
+			int slot = bestSlot(0, 9, rank);
+			if (slot < 0) slot = pullToHotbar(rank);
+			if (slot < 0 && wantFood) {
+				// No golden apple left: eat normal food instead.
+				rank = Core::foodRank;
+				slot = bestSlot(0, 9, rank);
+				if (slot < 0) slot = pullToHotbar(rank);
+			}
+			if (slot >= 0) {
+				if (game.selectedSlot() != slot) game.selectSlot(slot);
+				eating = rank.applyAsInt(game.item(game.selectedSlot())) >= 0;
+			}
+			return false;
+		}
+		rank = Core::foodRank;
+		int slot = bestSlot(0, 9, rank);
+		if (slot < 0) slot = pullToHotbar(rank);
+		if (slot >= 0) {
+			if (game.selectedSlot() != slot) game.selectSlot(slot);
+			eating = rank.applyAsInt(game.item(game.selectedSlot())) >= 0;
+		}
 		return false;
 	}
 
-	/** Picks the first sword or axe in the hotbar, if there is one. */
-	private void pickWeapon() {
-		for (int i = 0; i < 9; i++) {
-			String id = game.item(i).id();
-			if (id.endsWith("_sword") || id.endsWith("_axe")) {
-				game.selectSlot(i);
-				break;
-			}
-		}
+	/** Hotbar score of a melee weapon: swords beat axes of the same material. */
+	private static int weaponScore(String id) {
+		if (id.equals("minecraft:mace")) return 56;
+		if (!id.endsWith("_sword") && !id.endsWith("_axe")) return -1;
+		int mat = id.startsWith("minecraft:netherite_") ? 6 : id.startsWith("minecraft:diamond_") ? 5
+				: id.startsWith("minecraft:iron_") ? 4 : id.startsWith("minecraft:stone_") ? 3
+				: id.startsWith("minecraft:golden_") ? 2 : id.startsWith("minecraft:wooden_") ? 1 : 2;
+		return mat * 10 + (id.endsWith("_sword") ? 5 : 0);
 	}
 
-	/** Hits the nearest player who is not on the friend list. */
+	/** Selects the best sword, axe or mace in the hotbar, if there is one. */
+	private void pickWeapon() {
+		int best = -1, score = weaponScore(game.item(game.selectedSlot()).id());
+		if (score >= 0) best = game.selectedSlot();
+		for (int i = 0; i < 9; i++) {
+			int s = weaponScore(game.item(i).id());
+			if (s > score) {
+				score = s;
+				best = i;
+			}
+		}
+		if (best >= 0 && best != game.selectedSlot()) game.selectSlot(best);
+	}
+
+	/** Hits the nearest non-friend player inside real attack reach and in line of sight. */
 	private boolean playerAura() {
 		if (!on(Module.PLAYER_AURA) || dead || eating || game.screenOpen() || !game.attackReady()) return false;
+		double range = Math.max(1.0, game.attackRange());
+		double best = range * range;
 		Ent target = null;
-		double best = 3.5 * 3.5;
 		for (Ent e : game.entities()) {
 			if (e.kind() != Kind.PLAYER || isFriend(e.name())) continue;
 			double dx = e.x() - game.x(), dy = e.y() - game.y(), dz = e.z() - game.z();
 			double d = dx * dx + dy * dy + dz * dz;
-			if (d <= best) {
+			if (d <= best && game.canSee(e.id())) {
 				best = d;
 				target = e;
 			}
@@ -399,18 +522,27 @@ public final class Core {
 		return true;
 	}
 
-	/** Hits the nearest hostile mob in reach. Player Aura is a separate module. */
+	/** Hits the nearest hostile mob inside real attack reach and in line of sight. Player Aura is separate. */
 	private boolean mobAura() {
 		if (!on(Module.MOB_AURA) || dead || eating || game.screenOpen() || !game.attackReady()) return false;
+		double range = Math.max(1.0, game.attackRange());
+		double best = range * range;
+		Ent target = null;
 		for (Ent e : game.entities()) {
-			if (e.kind() != Kind.HOSTILE || distance(e.x(), e.y(), e.z()) > 3.5) continue;
+			if (e.kind() != Kind.HOSTILE) continue;
 			// Leave neutral-until-provoked mobs alone.
 			if (e.type().endsWith("enderman") || e.type().endsWith("piglin")) continue;
-			if (on(Module.AUTO_WEAPON)) pickWeapon();
-			game.attack(e.id());
-			break;
+			double dx = e.x() - game.x(), dy = e.y() - game.y(), dz = e.z() - game.z();
+			double d = dx * dx + dy * dy + dz * dz;
+			if (d <= best && game.canSee(e.id())) {
+				best = d;
+				target = e;
+			}
 		}
-		return false;
+		if (target == null) return false;
+		if (on(Module.AUTO_WEAPON)) pickWeapon();
+		game.attack(target.id());
+		return true;
 	}
 
 	private void hold(Key key, boolean want) {

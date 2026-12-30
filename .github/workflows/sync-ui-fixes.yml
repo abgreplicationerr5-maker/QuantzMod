@@ -1,0 +1,45 @@
+name: sync-ui-fixes
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Copy shared core files and patch version adapters
+        run: |
+          set -e
+          for v in 1.21.11 26.1 26.1.2 26.2 26.3 26.4; do
+            cp 26.4.1/src/main/java/com/quantzmod/core/Menu.java "$v/src/main/java/com/quantzmod/core/Menu.java"
+            cp 26.4.1/src/main/java/com/quantzmod/core/Core.java "$v/src/main/java/com/quantzmod/core/Core.java"
+            cp 26.4.1/src/main/java/com/quantzmod/core/Game.java "$v/src/main/java/com/quantzmod/core/Game.java"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          moj = "\tpublic double attackRange() { return me().entityInteractionRange(); }\n\n\tpublic boolean canSee(int entityId) {\n\t\tEntity target = mc.level.getEntity(entityId);\n\t\treturn target != null && me().hasLineOfSight(target);\n\t}\n\n"
+          yarn = "\tpublic double attackRange() { return me().getEntityInteractionRange(); }\n\n\tpublic boolean canSee(int entityId) {\n\t\tEntity target = mc.world.getEntityById(entityId);\n\t\treturn target != null && me().canSee(target);\n\t}\n\n"
+          anchor = "\tpublic void nightVision(boolean on) {"
+          for v in ["1.21.11", "26.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"]:
+              p = Path(v) / "src/main/java/com/quantzmod/client" / ("YarnGame.java" if v == "1.21.11" else "MojGame.java")
+              s = p.read_text()
+              if "attackRange" in s:
+                  print("already patched", p)
+                  continue
+              assert anchor in s, "anchor missing in " + str(p)
+              s = s.replace(anchor, (yarn if v == "1.21.11" else moj) + anchor, 1)
+              p.write_text(s)
+              print("patched", p)
+          PY
+      - name: Commit and push to main
+        run: |
+          set -e
+          rm .github/workflows/sync-ui-fixes.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Sync UI rework and module fixes to all 7 versions [skip ci]"
+          git push origin HEAD:main

@@ -1,0 +1,35 @@
+{
+	"schemaVersion": 1,
+	"id": "quantzmod",
+	"version": "${version}",
+	"name": "QuantzMod",
+	"description": "QuantzMod v2: 171 client modules for HUD, world scanning, anarchy travel, PvP and automation.",
+	"authors": [
+		"Me!"
+	],
+	"contact": {
+		"homepage": "https://github.com/abgreplicationerr5-maker/QuantzMod",
+		"sources": "https://github.com/abgreplicationerr5-maker/QuantzMod",
+		"issues": "https://github.com/abgreplicationerr5-maker/QuantzMod/issues"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/quantzmod/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"com.quantzmod.QuantzMod"
+		],
+		"client": [
+			"com.quantzmod.client.QuantzModClient"
+		]
+	},
+	"mixins": [
+		"quantzmod.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,23 @@
+package com.quantzmod.mixin;
+
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import com.quantzmod.client.MojGame;
+import net.minecraft.world.entity.Entity;
+import com.quantzmod.client.QuantzModClient;
+import com.quantzmod.core.Core;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+
+@Mixin(Entity.class)
+public class EntityMixin {
+	@Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true, require = 0)
+	private void quantzmod$hook(CallbackInfoReturnable<Integer> cir) {
+		Core core = QuantzModClient.core;
+		Entity self = (Entity) (Object) this;
+		if (core == null || !self.level().isClientSide()) return;
+		Core.colorHookRan = true;
+		var kind = MojGame.kind(self);
+		if (core.glows(kind, self.getName().getString())) cir.setReturnValue(core.glowColor(kind, self.getName().getString()));
+	}
+}

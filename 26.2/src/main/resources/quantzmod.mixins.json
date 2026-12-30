@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "com.quantzmod.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"injectors": {
+		"defaultRequire": 0
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	},
+	"client": [
+		"MinecraftMixin",
+		"EntityMixin",
+		"EntityRendererMixin"
+	]
+}

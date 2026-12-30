@@ -1,0 +1,16 @@
+.gradle/
+build/
+**/build/
+run/
+**/run/
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+bin/
+reference/
+.cloud-attachments/
+build.log
+*.log
+.DS_Store

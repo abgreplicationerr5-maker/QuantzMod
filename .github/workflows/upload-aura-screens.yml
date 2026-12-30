@@ -1,0 +1,37 @@
+name: upload-aura-screens
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and verify screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p docs/screenshots
+          while IFS='|' read -r name page sha; do
+            [ -z "$name" ] && continue
+            html=$(curl -fsSL -A 'Mozilla/5.0' "$page")
+            dl=$(printf '%s' "$html" | grep -oE 'https://tmpfiles.org/dl/[^"]+' | head -1)
+            curl -fsSL -A 'Mozilla/5.0' -o "docs/screenshots/$name" "$dl"
+            echo "$sha  docs/screenshots/$name" | sha256sum -c -
+          done <<'EOF'
+          22_live_player_aura_hit.png|https://tmpfiles.org/wTAQpzmQh6Vs/22_live_player_aura_hit.png|c5b23e1df03b4a0f9df56d5ba8e19185ebb37d0ceba49dab8ab337eb0e27d27d
+          23_live_player_aura_victim.png|https://tmpfiles.org/w1AGpBmPhQyA/23_live_player_aura_victim.png|216cdcccc6c084f98dfadbb71b0bde2dba8aeeb26491d3b86dd983cc417b6b11
+          24_live_player_aura_after.png|https://tmpfiles.org/w6AZpLm3hwFr/24_live_player_aura_after.png|757e250a81c76bb438bab3de067cec05fbf00d230405033a69289f871422a633
+          25_live_player_aura_friend.png|https://tmpfiles.org/w7AJpJm3h0Bi/25_live_player_aura_friend.png|0860d2b7b6790c38a83429106e0c4998e5d27a4598e9bdb7c011fc78f05fb2fa
+          EOF
+      - name: Commit screenshots and remove this workflow
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/screenshots
+          git rm -q .github/workflows/upload-aura-screens.yml
+          git commit -m 'Add Player Aura live test screenshots'
+          git push origin HEAD:main

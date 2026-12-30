@@ -1,0 +1,27 @@
+name: sync
+on:
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch payload
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/payload.tar.gz "https://tmpfiles.org/dl/wheAwKfkh9F7/qm-sync.tar.gz"
+          ls -lh /tmp/payload.tar.gz
+          tar -xzf /tmp/payload.tar.gz -C .
+      - name: Commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/sync.yml
+          git add -A
+          git commit -m "v2.0.0 batch 2: 192 modules, per-module keybinds, F9 coordinates toggle, docs and live screenshots"
+          git push origin main

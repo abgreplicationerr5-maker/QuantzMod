@@ -27,27 +27,43 @@ still hold the old mode's default, sets the crystal delay, saves the file and lo
 `anti-cheat mode: Relaxed (6b6t/Vanilla) (elytra 1.8 b/t, velocity 0%, crystal delay 1t)`.
 
 **Silent server-side rotations.** `Player Aura`, `Crystal Aura`, `Surround`, `Scaffold` and
-`Auto XP` now send the look rotation the server needs right before the action (a
-`ServerboundMovePlayerPacket.Rot` packet on 26.x, `PlayerMoveC2SPacket.LookAndOnGround` on
-1.21.11) and send your real camera rotation back right after the action. The visible camera
-does not snap. `Auto XP` also no longer holds the Use key.
+`Auto XP` aim the server at the target without moving your camera. In Strict mode on 26.x the
+aim rotation rides inside the regular movement packet of the next tick (computed from the eye
+position of that tick) and the action (block use, attack, hand swing) goes out at the start of
+the tick after that, right before that tick's movement packet, in the same order as a vanilla
+click. There is at most one movement packet per tick, no extra rotation packet and no repeated
+look: when a queued aim has the same angles as the last one sent, the packet carries the
+position only. The next tick sends your real look again. The visible camera does not snap.
+Relaxed mode and 1.21.11 use the earlier flow (a `ServerboundMovePlayerPacket.Rot` /
+`PlayerMoveC2SPacket.LookAndOnGround` packet before and after the action). `Auto XP` no longer
+holds the Use key.
 
 **Elytra Fly.** Strict: vanilla gravity stays active (`noGravity(false)`), the horizontal speed
 is capped at 1.4 b/t, hovering uses a small glide sink of -0.017 b/t instead of standing still
-in mid-air, Jump rises at 0.5 b/t and Sneak sinks at 0.5 b/t, and a `START_FALL_FLYING`
-(`ServerboundPlayerCommandPacket` / `ClientCommandC2SPacket`) re-sync is sent once per second.
+in mid-air, Jump rises at 0.5 b/t and Sneak sinks at 0.5 b/t, and `START_FALL_FLYING` (`ServerboundPlayerCommandPacket` / `ClientCommandC2SPacket`) is never
+sent while the server already sees you gliding (a 26.4.x vanilla server stops the flight when a
+gliding player sends it). It is sent again only after the server dropped the flight in mid-air,
+at most once every 8 ticks and only for 40 missed ticks.
 Relaxed: zero-gravity directional flight along your look direction at 1.8 b/t (up to 2.5 b/t).
 
-**No Fall.** Strict: no mid-air ground spoofing while you fall normally. When `fallDistance` is
-above 2.8 blocks and the ground is less than 1.2 blocks below you, it sends one ground-sync
-while the landing is close. If the landing is not that close and your hotbar holds a water
-bucket (or cobwebs), it uses the bucket on the block below (or places a cobweb at your feet)
-as a clutch. Relaxed: the old behaviour (ground-sync once `fallDistance` is above 2.5 blocks).
+**No Fall.** Strict: no mid-air ground spoofing at all (a 26.4.x server applies the full fall
+distance to any on-ground sync in mid-air). Once `fallDistance` is above 2 blocks and the
+ground is within about 6 blocks below, it places a clutch: with a water bucket in the hotbar
+it aims straight down at the ground block and sends the Use Item packet (the server raycasts
+the water onto the ground block from that look), otherwise with cobwebs it places a cobweb in
+the cell above the ground against the ground block. Relaxed: the old behaviour (ground-sync
+once `fallDistance` is above 2.5 blocks).
 
 **Scaffold and Surround.** Blocks are placed only against a solid adjacent block face (an
 adjacent block that is not air, not replaceable and not a fluid), with the silent rotation
 aimed at the centre of that face, a hand swing packet, and at most 1 placement per tick in
-Strict mode (2 in Relaxed mode).
+Strict mode (2 in Relaxed mode). In Strict mode the line of sight check accepts a ray that
+hits the clicked block on another face (for example the top of the floor block whose side
+face is clicked). `Scaffold` bridges ahead: while on the ground it places into the next cell
+in the direction of travel about two ticks before you reach it, so the block is on the
+server while you are still on the ground. In the air it places in the cell below the feet,
+or in the feet cell when the feet are near that cell's top. `Surround` fills the four
+foot-level cells next to you and switches off on a jump or a step out of the hole.
 
 **Crystal Aura.** Attacking and placing need line of sight to the crystal's bounding box (six
 sample points across the hitbox); placement also needs line of sight to the crystal position.
@@ -340,6 +356,38 @@ Notes from this check:
 - The earlier dev client build (before the SDL key fix) did not react to F9; 26.4.1 reads SDL
   scancodes, so the core now translates key codes (`Core.toSdl` / `Core.fromSdl`). After the
   fix F9, F10 and the bound keys worked in the real client.
+
+### Master Grim bench (26.4.1, Strict mode)
+
+One master script (external test harness, not part of the mod) builds an arena around the
+joined player, turns the tested modules on and off through the menu and checks the server side
+with commands. Last run against Grim 2.3.76 on 26.4.1 with `acMode=0`, `elytraSpeed=1.35`,
+`velocityPercent=15`, `crystalDelay=2`, `enabled=WATERMARK,DEBUG_LOG,ELYTRA_FLY,SCAFFOLD`
+plus the modules the bench switches on:
+
+| Test | Server-side check | Result | Grim flags |
+| --- | --- | --- | --- |
+| Scaffold | sneak-walk off a bedrock edge over a 3 block pit: obsidian at both bridge cells, player stays at y=-60 | pass (cells AZ+1 and AZ+2) | Simulation x12 (offsets 0.001-0.002) |
+| Elytra Fly | elytra equipped, jump + jump: `FallFlying` true on 4 samples | pass (keeps gliding) | Simulation x100+ (offset about 1.6); measured speed about 40 b/s |
+| No Fall, water | drop from 100 blocks with a water bucket: water at the landing cell, no health lost | fail: no water block placed, health stayed 20.0 | none |
+| No Fall, cobweb | drop from 100 blocks with cobwebs: cobweb at the feet cell, no health lost | pass: cobweb placed, health 20.0 | none |
+| Surround | stand still: obsidian at all four side cells; jump switches it off | pass: all four cells, off after the jump, server rotation back at 0,0 | none |
+| Anti Knockback | TNT 1.5 blocks to the side, baseline then 15 %: compare the x displacement | fail: dx -3.17 (baseline -3.17) | AntiExplosion x1, Simulation x15, GroundSpoof x2 |
+
+Open items from this bench:
+- Strict elytra on Grim: Grim's `PredictionEngineElytra` predicts vanilla 26.4.1 gliding
+  (the horizontal speed decays x0.99 per tick and the 26.4.1 glide physics adds the gravity
+  term and the dive boost to the velocity). A constant 1.35 b/t is not predictable, so
+  `Simulation` flags every tick, Grim sets the player back and the measured speed rises to
+  about 40 b/s. This is a documented limitation of Strict elytra on this Grim build.
+- Strict No Fall water clutch: the aim rotation (straight down) and the Use Item packet go
+  out in the right order and nothing flags, but the water block does not appear at the
+  landing cell. The cobweb clutch (block placement against the ground block) works.
+- Anti Knockback on Grim: the scaled explosion knockback is flagged (`AntiExplosion`,
+  `AntiKB`) and the measured displacement did not drop in the last run (`dx -3.17` with and
+  without 15 %), so the 15 % explosion scaling does not hold on this Grim build.
+- Not covered by this bench: Crystal Aura and Player Aura (need a second player or an entity
+  target), Relaxed mode, 1.21.11 and the other versions.
 
 ### Batch 3 live check in Minecraft 26.4.1 (real game)
 

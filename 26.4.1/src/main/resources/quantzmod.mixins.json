@@ -16,6 +16,7 @@
 		"AntiKnockbackMixin",
 		"CriticalsMixin",
 		"CriticalsSendMixin",
+		"LocalPlayerAimMixin",
 		"FreecamMixin",
 		"ChunkMixin",
 		"ChunkPacketAccessor",

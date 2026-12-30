@@ -99,4 +99,8 @@ public interface Game {
 	double groundDistance(double maxDist);
 	/** True on 26.3+ servers, which kick when two position packets arrive in one tick. */
 	default boolean singlePositionPacket() { return false; }
+	/** True when a silent aim can ride inside the single regular movement packet of the next tick (Strict mode). */
+	default boolean aimTogether() { return false; }
+	/** Queues an action that the next movement packet aims at (x, y, z); the action runs right after that packet. */
+	default void silentUse(double x, double y, double z, Runnable action) {}
 }

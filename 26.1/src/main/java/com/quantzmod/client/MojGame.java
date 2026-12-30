@@ -41,7 +41,13 @@ public class MojGame implements Game {
 		return Kind.OTHER;
 	}
 
-	public boolean inWorld() { return mc.player != null && mc.level != null; }
+	public boolean inWorld() {
+		if (mc.player == null) {
+			aims.clear();
+			armed = null;
+		}
+		return mc.player != null && mc.level != null;
+	}
 	public boolean screenOpen() { return mc.screen != null; }
 	public double x() { return me().getX(); }
 	public double y() { return me().getY(); }
@@ -270,6 +276,49 @@ public class MojGame implements Game {
 
 	public double eyeHeight() { return me().getEyeHeight(); }
 
+	/** One silent-aim action that waits for the next regular movement packet. */
+	public static final class Aim {
+		public final double x, y, z;
+		final Runnable action;
+
+		Aim(double x, double y, double z, Runnable action) {
+			this.x = x;
+			this.y = y;
+			this.z = z;
+			this.action = action;
+		}
+	}
+
+	private final java.util.ArrayDeque<Aim> aims = new java.util.ArrayDeque<>();
+	private Aim armed;
+
+	public boolean aimTogether() { return true; }
+
+	/** Queues an action; its aim rotation goes out with the movement packet of the next tick. */
+	public void silentUse(double x, double y, double z, Runnable action) {
+		// The same target is already waiting (the module asks again before the action ran): keep one.
+		for (Aim a : aims) if (a.x == x && a.y == y && a.z == z) return;
+		if (armed != null && armed.x == x && armed.y == y && armed.z == z) return;
+		if (aims.size() < 4) aims.add(new Aim(x, y, z, action));
+	}
+
+	/** The queued action whose movement packet with the aim rotation is sent this tick. */
+	public Aim peekAim() { return aims.peek(); }
+
+	/** Marks the aim rotation as sent; the action runs right before the movement packet of the next tick. */
+	public void armAim() { armed = aims.poll(); }
+
+	public void runAim() {
+		Aim a = armed;
+		armed = null;
+		if (a == null) return;
+		try {
+			a.action.run();
+		} catch (Throwable t) {
+			com.quantzmod.core.Log.error("aim", t);
+		}
+	}
+
 	public void silentRotate(float yaw, float pitch) {
 		if (mc.getConnection() == null) return;
 		mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot(
@@ -304,6 +353,18 @@ public class MojGame implements Game {
 				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, me()));
 		return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS
 				|| hit.getLocation().distanceToSqr(eye) >= eye.distanceToSqr(to) - 1.0e-3;
+	}
+
+	public boolean lineOfSight(double x, double y, double z, int bx, int by, int bz) {
+		Vec3 eye = me().getEyePosition();
+		Vec3 to = new Vec3(x, y, z);
+		BlockHitResult hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, to,
+				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, me()));
+		if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+		net.minecraft.core.BlockPos p = hit.getBlockPos();
+		// Hitting the clicked block on another face is fine: the clicked face is reachable from this eye.
+		if (p.getX() == bx && p.getY() == by && p.getZ() == bz) return true;
+		return hit.getLocation().distanceToSqr(eye) >= eye.distanceToSqr(to) - 1.25e-3;
 	}
 
 	public double groundDistance(double maxDist) {

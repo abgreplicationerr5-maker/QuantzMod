@@ -163,6 +163,9 @@ public final class Core {
 		}
 	}
 	private int xpReturnSlot = -1, surroundX, surroundY, surroundZ, surroundReturnSlot;
+	/** Elytra flight recovery: true while we should be gliding, the tick when the next restart packet may go out, and ticks missed. */
+	private boolean elytraWantsFly;
+	private int elytraRestartAt, elytraMissed;
 	/** Criticals hop for servers with one position packet per tick (26.3+): 0 idle, 1 up, 2 down, 3 return. */
 	private int critHopPhase, critHopTarget = -1, critHopTicks;
 
@@ -441,6 +444,9 @@ public final class Core {
 		lastTotems = -1;
 		dead = eating = nightVision = false;
 		throwingXp = xpActive = surroundHasCenter = surroundReturnSet = false;
+		elytraWantsFly = false;
+		elytraMissed = 0;
+		elytraRestartAt = 0;
 		xpReturnSlot = -1;
 		gravityHeld = false;
 		lastHealth = -1;
@@ -1115,36 +1121,56 @@ public final class Core {
 
 	/**
 	 * Elytra flight along the look direction without fireworks: Jump up, Sneak down.
-	 * Strict: vanilla gravity stays on, the horizontal speed is capped at 1.4 b/t, a small natural glide sink
-	 * (-0.017 b/t) keeps hover safe for the Grim simulation check, and START_FALL_FLYING re-syncs the server
-	 * once per second. Relaxed: zero-gravity directional flight at 1.8 b/t or more.
+	 * Strict: vanilla gravity stays on, the horizontal speed is capped at 1.4 b/t and a small natural glide sink
+	 * (-0.017 b/t) keeps hover safe for the Grim simulation check. Relaxed: zero-gravity directional flight at
+	 * 1.8 b/t or more. START_FALL_FLYING is never sent while the server already sees the player gliding: the
+	 * vanilla server stops the flight when it gets that command from a player who is gliding. The command is only
+	 * sent again when the server dropped the flight in mid-air (for example after a collision).
 	 * Returns true when the gravity override (noGravity) must stay on.
 	 */
 	private boolean elytraFly() {
-		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen() || !game.fallFlying()) return false;
-		double yaw = Math.toRadians(game.yaw());
-		if (strict()) {
-			double speed = elytraSpeed();
-			double hx = -Math.sin(yaw) * speed, hz = Math.cos(yaw) * speed;
-			double hlen = Math.hypot(hx, hz);
-			if (hlen > ELYTRA_STRICT_CAP) {
-				hx = hx / hlen * ELYTRA_STRICT_CAP;
-				hz = hz / hlen * ELYTRA_STRICT_CAP;
-			}
-			double dy;
-			if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
-			else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
-			else dy = ELYTRA_STRICT_SINK;
-			game.setVelocity(hx, dy, hz);
-			if (ticks % 20 == 0) game.startFallFlying();
+		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen()) {
+			elytraWantsFly = false;
+			elytraMissed = 0;
 			return false;
 		}
-		double speed = elytraSpeed();
-		double dy = 0;
-		if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
-		else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
-		game.setVelocity(-Math.sin(yaw) * speed, dy, Math.cos(yaw) * speed);
-		return true;
+		if (game.fallFlying()) {
+			elytraWantsFly = true;
+			elytraMissed = 0;
+			double yaw = Math.toRadians(game.yaw());
+			if (strict()) {
+				double speed = elytraSpeed();
+				double hx = -Math.sin(yaw) * speed, hz = Math.cos(yaw) * speed;
+				double hlen = Math.hypot(hx, hz);
+				if (hlen > ELYTRA_STRICT_CAP) {
+					hx = hx / hlen * ELYTRA_STRICT_CAP;
+					hz = hz / hlen * ELYTRA_STRICT_CAP;
+				}
+				double dy;
+				if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
+				else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
+				else dy = ELYTRA_STRICT_SINK;
+				game.setVelocity(hx, dy, hz);
+				return false;
+			}
+			double speed = elytraSpeed();
+			double dy = 0;
+			if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
+			else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
+			game.setVelocity(-Math.sin(yaw) * speed, dy, Math.cos(yaw) * speed);
+			return true;
+		}
+		if (elytraWantsFly) {
+			if (game.onGround() || ++elytraMissed > 40) {
+				elytraWantsFly = false;
+				elytraMissed = 0;
+			} else if (ticks >= elytraRestartAt) {
+				elytraRestartAt = ticks + 8;
+				game.startFallFlying();
+				Log.debug("elytra fly: restart fall flying");
+			}
+		}
+		return false;
 	}
 
 	private void hold(Key key, boolean want) {
@@ -1243,8 +1269,26 @@ public final class Core {
 		return new float[]{yaw, pitch};
 	}
 
-	/** Aims the server at a point for one action, then puts the real camera look back on the server. */
+	/**
+	 * Aims the server at a point for one action, then puts the real camera look back on the server.
+	 * On 26.3+ single-position-packet servers in Strict mode the aim rides inside the one regular movement
+	 * packet of the next tick and the action is sent right after it: no extra rotation packets, so the timer
+	 * and rotation place checks stay quiet.
+	 */
 	private void aimed(double tx, double ty, double tz, Runnable action) {
+		if (strict() && game.aimTogether()) {
+			final int want = game.selectedSlot();
+			game.silentUse(tx, ty, tz, () -> {
+				int cur = game.selectedSlot();
+				if (cur != want) game.selectSlot(want);
+				try {
+					action.run();
+				} finally {
+					if (cur != want) game.selectSlot(cur);
+				}
+			});
+			return;
+		}
 		float[] a = lookAngles(tx, ty, tz);
 		game.silentRotate(a[0], a[1]);
 		try {
@@ -1309,8 +1353,10 @@ public final class Core {
 	}
 
 	/**
-	 * Strict No Fall: never spoofs onGround high in the air. It syncs the ground status only right before
-	 * impact (fallDistance > 2.8 b and ground within 1.2 b), or falls back to a water bucket / cobweb clutch.
+	 * Strict No Fall never spoofs the ground status in mid-air: a 26.4.x server applies the full accumulated
+	 * fall distance to any on-ground sync, even one block above the floor, so a late ground sync only kills the
+	 * player. Instead it places a water bucket on the ground below as soon as the floor is within bucket reach,
+	 * or a cobweb at the feet against a solid neighbor. Relaxed keeps the on-ground status spoof for vanilla.
 	 */
 	private boolean noFall() {
 		if (!on(Module.NO_FALL) || game.fallFlying()) return false;
@@ -1318,46 +1364,51 @@ public final class Core {
 			if (game.fallDistance() > 2.5f) game.statusOnly();
 			return false;
 		}
-		if (game.fallDistance() <= 2.8f) return false;
-		double ground = game.groundDistance(1.2);
-		if (ground >= 0) {
-			game.statusOnly();
-			Log.debug("no fall: micro-clip ground sync at " + String.format(Locale.ROOT, "%.2f", ground) + " b");
-			return false;
-		}
+		if (game.fallDistance() <= 2.0f) return false;
 		clutch();
 		return false;
 	}
 
-	/** Strict No Fall fallback: water bucket on the ground below, or a cobweb at the feet against a solid neighbor. */
+	/**
+	 * Strict No Fall: water bucket on the ground below, or a cobweb in the cell above the ground against the
+	 * ground block. The aim rotation goes out one tick before the use packet, so the use is sent while the
+	 * player is still about one tick of falling above the ground: the ground must be up to about 6 blocks
+	 * down for the bucket to still reach it on the server.
+	 */
 	private boolean clutch() {
 		if (placedThisTick >= placementBudget()) return false;
-		int bx = (int) Math.floor(game.x()), bz = (int) Math.floor(game.z()), feet = (int) Math.floor(game.y());
-		double ground = game.groundDistance(Math.max(1.0, game.blockRange()));
+		int bx = (int) Math.floor(game.x()), bz = (int) Math.floor(game.z());
 		int water = hotbarSlot("minecraft:water_bucket");
-		if (water >= 0 && ground >= 0) {
-			int under = (int) Math.floor(game.y() - ground - 1e-4);
-			int old = game.selectedSlot();
-			if (water != old) game.selectSlot(water);
-			final int ux = bx, uy = under, uz = bz;
-			aimed(bx + 0.5, under + 1.0, bz + 0.5, () -> {
-				game.useOn(ux, uy, uz, Face.UP, false);
-				game.swingHand(false);
-			});
-			if (water != old) game.selectSlot(old);
-			placedThisTick++;
-			Log.debug("no fall: water clutch at " + bx + " " + under + " " + bz);
-			return true;
-		}
-		int web = hotbarSlot("minecraft:cobweb");
-		if (web >= 0) {
-			int old = game.selectedSlot();
-			if (web != old) game.selectSlot(web);
-			boolean placed = placeAgainst(bx, feet, bz, false) || placeAgainst(bx, feet + 1, bz, false);
-			if (web != old) game.selectSlot(old);
-			if (placed) {
-				Log.debug("no fall: cobweb clutch at " + bx + " " + feet + " " + bz);
-				return true;
+		if (water >= 0 || hotbarSlot("minecraft:cobweb") >= 0) {
+			double maxGround = Math.max(1.0, game.blockRange()) + 1.0 - game.eyeHeight() + 2.0;
+			double ground = game.groundDistance(maxGround);
+			if (ground >= 0) {
+				int under = (int) Math.floor(game.y() - ground - 1e-3);
+				int cell = under + 1;
+				if (water >= 0 && game.blockAt(bx, cell, bz).equals("minecraft:air")) {
+					int old = game.selectedSlot();
+					if (water != old) game.selectSlot(water);
+					final int ux = bx, uy = under, uz = bz;
+					aimed(bx + 0.5, under + 1.0, bz + 0.5, () -> {
+						game.useOn(ux, uy, uz, Face.UP, false);
+						game.swingHand(false);
+					});
+					if (water != old) game.selectSlot(old);
+					placedThisTick++;
+					Log.debug("no fall: water clutch at " + bx + " " + under + " " + bz);
+					return true;
+				}
+				int web = hotbarSlot("minecraft:cobweb");
+				if (web >= 0 && replaceable(game.blockAt(bx, cell, bz))) {
+					int old = game.selectedSlot();
+					if (web != old) game.selectSlot(web);
+					boolean placed = placeAgainst(bx, cell, bz, false);
+					if (web != old) game.selectSlot(old);
+					if (placed) {
+						Log.debug("no fall: cobweb clutch at " + bx + " " + cell + " " + bz);
+						return true;
+					}
+				}
 			}
 		}
 		return false;
@@ -1392,13 +1443,17 @@ public final class Core {
 		return false;
 	}
 
+	/**
+	 * Bridges while walking: when the player moves on the ground and the floor cell under the feet position is air
+	 * (the body already hangs over the edge, feet still above the block top), places the floor block against the
+	 * side of the supporting block. A 26.4.x server rejects a block inside the player's own body, so the block
+	 * must go in before the feet sink below the floor level. While falling, it places a block directly below the
+	 * feet cell against a solid neighbor instead. 1 placement per tick in Strict mode, 2 in Relaxed mode.
+	 */
 	private boolean scaffold() {
 		if (!on(Module.SCAFFOLD) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
 		if (placedThisTick >= placementBudget()) return false;
 		if (!(game.isDown(Key.FORWARD) || game.isDown(Key.BACK) || game.isDown(Key.LEFT) || game.isDown(Key.RIGHT))) return false;
-		if (game.onGround()) return false;
-		double x = game.x(), y = game.y(), z = game.z();
-		int bx = (int) Math.floor(x), bz = (int) Math.floor(z), under = (int) Math.floor(y - 0.5);
 		int slot = -1, best = -1;
 		for (int i = 0; i < 9; i++) {
 			Item it = inv[i];
@@ -1410,17 +1465,21 @@ public final class Core {
 			}
 		}
 		if (slot < 0) return false;
+		int bx = (int) Math.floor(game.x()), bz = (int) Math.floor(game.z());
 		int old = game.selectedSlot();
 		if (slot != old) game.selectSlot(slot);
 		boolean placed = false;
-		int budget = placementBudget();
-		for (int t = 0; t < 2 && placedThisTick < budget; t++) {
-			int ty = under - t;
-			if (placeAgainst(bx, ty, bz, false)) {
+		if (game.onGround()) {
+			int by = (int) Math.floor(game.y() + 0.01) - 1;
+			if (placeAgainst(bx, by, bz, false)) {
 				placed = true;
-				Log.debug("scaffold: bridge block at " + bx + " " + ty + " " + bz);
-			} else if (t > 0) {
-				break;
+				Log.debug("scaffold: bridge block at " + bx + " " + by + " " + bz);
+			}
+		} else {
+			int under = (int) Math.floor(game.y()) - 1;
+			if (placeAgainst(bx, under, bz, false)) {
+				placed = true;
+				Log.debug("scaffold: block under feet at " + bx + " " + under + " " + bz);
 			}
 		}
 		if (slot != old) game.selectSlot(old);

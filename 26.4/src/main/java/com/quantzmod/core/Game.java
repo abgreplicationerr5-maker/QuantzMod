@@ -95,8 +95,17 @@ public interface Game {
 	void startFallFlying();
 	/** True when no block blocks the line from the eye to this world point. */
 	boolean lineOfSight(double x, double y, double z);
+
+	/** Line of sight to a face of the block at bx,by,bz: hitting that same block on another face is fine. */
+	default boolean lineOfSight(double x, double y, double z, int bx, int by, int bz) {
+		return lineOfSight(x, y, z);
+	}
 	/** Distance from the feet straight down to the first block within maxDist, or -1. */
 	double groundDistance(double maxDist);
 	/** True on 26.3+ servers, which kick when two position packets arrive in one tick. */
 	default boolean singlePositionPacket() { return false; }
+	/** True when a silent aim can ride inside the single regular movement packet of the next tick (Strict mode). */
+	default boolean aimTogether() { return false; }
+	/** Queues an action that the next movement packet aims at (x, y, z); the action runs right after that packet. */
+	default void silentUse(double x, double y, double z, Runnable action) {}
 }

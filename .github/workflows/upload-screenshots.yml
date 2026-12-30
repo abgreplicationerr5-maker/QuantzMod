@@ -1,5 +1,6 @@
 name: upload-screenshots
-on: workflow_dispatch
+on:
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -20,27 +21,27 @@ jobs:
             curl -fsSL -A 'Mozilla/5.0' -o "docs/screenshots/$name" "$dl"
             echo "$sha  docs/screenshots/$name" | sha256sum -c -
           done <<'EOF'
-01_title.png|https://tmpfiles.org/wzATpg4YdbyF/01_title.png|044956c681fb2bb001d0e5bfe9024b073c5d7ca410f770eb5a1cf5e1e41e0ff1
-02_world_select.png|https://tmpfiles.org/wYACpQ4vdGtG/02_world_select.png|090cf3243b4895c66ceab8e1cef530f5f55ceb5eb98287de5f2aea96e7e04cf0
-03_ingame_hud.png|https://tmpfiles.org/wXAVpb4adAjZ/03_ingame_hud.png|576b7eb4a34a2d793faaf41b256d8f61616ba98d2b31faa94a6ccd2c2f882f4f
-04_menu_visual.png|https://tmpfiles.org/waAxpc4Sd7va/04_menu_visual.png|4d26264cabad5cc41518963297f31da37c0e0a71219f071c44875c98ab9dc64c
-05_menu_hover.png|https://tmpfiles.org/wIA6pz49daYI/05_menu_hover.png|751372412d1525e8259e33d8d82ac3c68bf96fc8d86b66031b51105b548bc74f
-06_menu_hud.png|https://tmpfiles.org/wTAepV4cdduj/06_menu_hud.png|e8d00d3bbe30dc2dd468ecd57ba64703d43609d7d6d3e3e53acdf90ab8a2c46f
-07_menu_items.png|https://tmpfiles.org/wkAHpQ4UdUi1/07_menu_items.png|cdc121f492bdd1351b18a3c2f20df76149cfafa2eb7fbaf562b392189b91314b
-08_menu_world.png|https://tmpfiles.org/wVAxpK45dwOg/08_menu_world.png|2065d707def658079f7b0a87c736d010f5372af493451e5453f46d7a7e693ca2
-09_menu_alerts.png|https://tmpfiles.org/wbANpF4DdRSs/09_menu_alerts.png|ce7e8f877268c82ea29a9399dca2400aec765f32c7808f09fc729a5263d07dfc
-10_menu_auto.png|https://tmpfiles.org/wPA3pi4DdRrM/10_menu_auto.png|9e1b183073910eca11bdc2e11dddef5780dc8a013419ffd76fbc34d7f61ff185
-11_menu_travel.png|https://tmpfiles.org/woAvpR4Dd1G5/11_menu_travel.png|d858d8121e3e757ccf3acd6b7a0fe8e5a87e3f24259d8687912c5c62d491f4c5
-12_menu_search_all_tabs.png|https://tmpfiles.org/wlAyph4AdqB1/12_menu_search_all_tabs.png|e8067d0d4b7590ae251b3a9de64662bc654b985f8ae6e327263370de7a1ba238
-13_menu_settings_gold.png|https://tmpfiles.org/weAsp44UdXhB/13_menu_settings_gold.png|fe1694fc72124b6a89d23e97788624a843ade07d069e96e0678b46dcc736fd80
-14_menu_settings_rainbow.png|https://tmpfiles.org/w4A5pg4Rdx41/14_menu_settings_rainbow.png|22e381976c380673490b64ecdc839d9036d4c9e10fdaa1fbc0570ec485eda3e9
-15_ingame_hud_fps.png|https://tmpfiles.org/wAALpC4ZdPqY/15_ingame_hud_fps.png|e7c42124da05da07d3e7737bf32f32fa8e45b3c0d14c271b3fb9d3d6f8bbac2e
-16_death_screen.png|https://tmpfiles.org/w6ABp646dYx4/16_death_screen.png|6fcc3d336223790b430ab079ff6b9027aa99adc4e528484c92648dfd7bb28d83
-17_live_refill_on.png|https://tmpfiles.org/wLAApx45dJES/17_live_refill_on.png|8699fc2d3ee72963430572ac1ff71f7743b6ff262a7e38f4fc11c5465135e2fe
-18_live_refill_done.png|https://tmpfiles.org/wBA7pd43otel/18_live_refill_done.png|858dce8a481bae675e0f55aa1fbbd73e3fceb6275152787eb910701dd0fe711d
-19_live_auto_eat.png|https://tmpfiles.org/wGA6pT4lo9Kv/19_live_auto_eat.png|53d497c3db2a155aebad1e7e743f44e55a09c9aa275839e87e0819ff275bfdde
-20_live_auto_gapple.png|https://tmpfiles.org/wIAqpv4PogZs/20_live_auto_gapple.png|18e8cda0f952627147bdf2a3e45631dab359e1117a4879395314a714dd87012c
-21_live_mob_aura.png|https://tmpfiles.org/wDA1pv4NoTnk/21_live_mob_aura.png|e0cc40460601731ee7b07bc1376c0495397dc79c571b0d68278b191097e44075
+          01_title.png|https://tmpfiles.org/wzATpg4YdbyF/01_title.png|044956c681fb2bb001d0e5bfe9024b073c5d7ca410f770eb5a1cf5e1e41e0ff1
+          02_world_select.png|https://tmpfiles.org/wYACpQ4vdGtG/02_world_select.png|090cf3243b4895c66ceab8e1cef530f5f55ceb5eb98287de5f2aea96e7e04cf0
+          03_ingame_hud.png|https://tmpfiles.org/wXAVpb4adAjZ/03_ingame_hud.png|576b7eb4a34a2d793faaf41b256d8f61616ba98d2b31faa94a6ccd2c2f882f4f
+          04_menu_visual.png|https://tmpfiles.org/waAxpc4Sd7va/04_menu_visual.png|4d26264cabad5cc41518963297f31da37c0e0a71219f071c44875c98ab9dc64c
+          05_menu_hover.png|https://tmpfiles.org/wIA6pz49daYI/05_menu_hover.png|751372412d1525e8259e33d8d82ac3c68bf96fc8d86b66031b51105b548bc74f
+          06_menu_hud.png|https://tmpfiles.org/wTAepV4cdduj/06_menu_hud.png|e8d00d3bbe30dc2dd468ecd57ba64703d43609d7d6d3e3e53acdf90ab8a2c46f
+          07_menu_items.png|https://tmpfiles.org/wkAHpQ4UdUi1/07_menu_items.png|cdc121f492bdd1351b18a3c2f20df76149cfafa2eb7fbaf562b392189b91314b
+          08_menu_world.png|https://tmpfiles.org/wVAxpK45dwOg/08_menu_world.png|2065d707def658079f7b0a87c736d010f5372af493451e5453f46d7a7e693ca2
+          09_menu_alerts.png|https://tmpfiles.org/wbANpF4DdRSs/09_menu_alerts.png|ce7e8f877268c82ea29a9399dca2400aec765f32c7808f09fc729a5263d07dfc
+          10_menu_auto.png|https://tmpfiles.org/wPA3pi4DdRrM/10_menu_auto.png|9e1b183073910eca11bdc2e11dddef5780dc8a013419ffd76fbc34d7f61ff185
+          11_menu_travel.png|https://tmpfiles.org/woAvpR4Dd1G5/11_menu_travel.png|d858d8121e3e757ccf3acd6b7a0fe8e5a87e3f24259d8687912c5c62d491f4c5
+          12_menu_search_all_tabs.png|https://tmpfiles.org/wlAyph4AdqB1/12_menu_search_all_tabs.png|e8067d0d4b7590ae251b3a9de64662bc654b985f8ae6e327263370de7a1ba238
+          13_menu_settings_gold.png|https://tmpfiles.org/weAsp44UdXhB/13_menu_settings_gold.png|fe1694fc72124b6a89d23e97788624a843ade07d069e96e0678b46dcc736fd80
+          14_menu_settings_rainbow.png|https://tmpfiles.org/w4A5pg4Rdx41/14_menu_settings_rainbow.png|22e381976c380673490b64ecdc839d9036d4c9e10fdaa1fbc0570ec485eda3e9
+          15_ingame_hud_fps.png|https://tmpfiles.org/wAALpC4ZdPqY/15_ingame_hud_fps.png|e7c42124da05da07d3e7737bf32f32fa8e45b3c0d14c271b3fb9d3d6f8bbac2e
+          16_death_screen.png|https://tmpfiles.org/w6ABp646dYx4/16_death_screen.png|6fcc3d336223790b430ab079ff6b9027aa99adc4e528484c92648dfd7bb28d83
+          17_live_refill_on.png|https://tmpfiles.org/wLAApx45dJES/17_live_refill_on.png|8699fc2d3ee72963430572ac1ff71f7743b6ff262a7e38f4fc11c5465135e2fe
+          18_live_refill_done.png|https://tmpfiles.org/wBA7pd43otel/18_live_refill_done.png|858dce8a481bae675e0f55aa1fbbd73e3fceb6275152787eb910701dd0fe711d
+          19_live_auto_eat.png|https://tmpfiles.org/wGA6pT4lo9Kv/19_live_auto_eat.png|53d497c3db2a155aebad1e7e743f44e55a09c9aa275839e87e0819ff275bfdde
+          20_live_auto_gapple.png|https://tmpfiles.org/wIAqpv4PogZs/20_live_auto_gapple.png|18e8cda0f952627147bdf2a3e45631dab359e1117a4879395314a714dd87012c
+          21_live_mob_aura.png|https://tmpfiles.org/wDA1pv4NoTnk/21_live_mob_aura.png|e0cc40460601731ee7b07bc1376c0495397dc79c571b0d68278b191097e44075
           EOF
       - name: Commit screenshots and remove this workflow
         run: |

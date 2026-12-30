@@ -5,6 +5,38 @@ This version keeps the supplied QuantzMod base layout and improves it with a new
 **59 new working modules**. Total: **171 modules** (112 from the base + 59 new). No placeholder
 modules. The full list is in [MODULES.md](MODULES.md).
 
+## UI and anarchy update (current build)
+
+### UI rework
+
+- Search now looks in **all 7 tabs** at once. Each result shows a coloured tab tag (for example
+  `AUTO`), so typing `aura` in any tab finds the Aura modules. Clicking a result toggles it.
+- New visual hierarchy: darker sidebar and panel, cards with a status dot, enabled cards get an
+  accent tint, accent border and lit toggle. The selected category gets a tint of its colour.
+- The sidebar shrinks its row height on short windows, so all 8 entries stay visible at 427x240.
+- The footer shows the hovered module and its state (`Player Highlighter · OFF`), or a short hint.
+- The pager only appears when a tab has more than one page.
+- SETTINGS fits every control on small windows: accent color, disconnect health, zoom FOV,
+  debug logging, and a hooks / waypoint / friends status area. Nothing overlaps the footer now.
+
+### Anarchy module fixes
+
+- `Player Aura` and `Mob Aura` use the real attack reach from the game (not a fixed 3.5 blocks)
+  and skip targets without line of sight, so attacks are not wasted behind walls or out of reach.
+- `Player Aura: Pick Weapon` and `Mob Aura: Pick Weapon` select the best sword, axe or mace in
+  the hotbar (netherite sword > diamond sword > ...), not the first weapon they find.
+- All 7 refill modules now work with a full hotbar: they swap the smallest matching hotbar stack
+  with a larger stack from the main inventory. Empty hotbar slots are still filled first, and a
+  hotbar that does not have the item is still left alone.
+- `Auto Eat` picks safe food by saturation order and pulls it from the main inventory into the
+  held slot when the hotbar has none. It skips chorus fruit (teleports you), pufferfish, spider
+  eye, poisonous potato, rotten flesh, raw chicken and suspicious stew. Golden apples are left
+  for `Gapple at Low HP`.
+- `Gapple at Low HP` uses an enchanted golden apple before a normal one. If no golden apple is
+  left and `Auto Eat` is on, it eats normal food instead.
+- `Auto Totem` does nothing in creative or spectator mode. Only one inventory swap runs per
+  tick across Auto Totem, Hotbar Totem, Hotbar Refill, the refill modules and Auto Eat.
+
 ## Supported versions
 
 | Folder | Minecraft | Java | Mappings |
@@ -24,10 +56,11 @@ Each folder is a standalone Gradle project.
 
 ### 59 new real modules
 
-- **AUTO (9)**: `Player Aura` (hits the nearest non-friend player in 3.5-block reach when the
-  attack is ready), `Player Aura: Pick Weapon`, and 7 refill modules: firework rockets, ender
-  pearls, golden apples, food, XP bottles, ender chests and obsidian. Refill only moves a stack
-  into an **empty** hotbar slot, so items you put in the hotbar are never displaced.
+- **AUTO (9)**: `Player Aura` (hits the nearest non-friend player inside the real attack reach
+  when the attack is ready and the target is in line of sight), `Player Aura: Pick Weapon` (best
+  sword, axe or mace), and 7 refill modules: firework rockets, ender pearls, golden apples, food,
+  XP bottles, ender chests and obsidian. Refill fills an **empty** hotbar slot, or swaps a low
+  hotbar stack with a larger stack from the main inventory. A hotbar without the item is left alone.
 - **ALERTS (12)**: no ender pearls, no end crystals, no golden apples, low rockets while wearing
   an elytra, shield almost broken, bow/crossbow without arrows, friend nearby, waypoint nearby,
   logout spot nearby, low obsidian, low XP bottles, totem missing from offhand.
@@ -47,17 +80,24 @@ item counters, storage/base/spawner finders, logout spots, alerts, Auto Totem, A
 Hotbar Refill, Auto Disconnect, Auto Sprint/Walk/Jump/Swim, Mob Aura, Auto Gapple, hotbar spare
 totem, highway yaw lock and travel calculators.
 
-### New Click GUI (Right Alt)
+### Click GUI (Right Alt)
 
 - Window resizes with the screen, so it also fits small GUI scales.
-- Sidebar with all 7 categories and a SETTINGS tab. Each category shows `on/total`.
-- Search box: click it and type to filter modules. Backspace deletes, Esc clears the search first
-  and closes on the next press. Wheel or the `<` / `>` buttons flip pages.
+- Darker surfaces with clear levels: sidebar, panel, cards. The selected category gets a tint of
+  its own colour. Enabled modules get a tinted card, a coloured border, a bright status dot and
+  a lit toggle.
+- Sidebar with all 7 categories and a SETTINGS tab. Each category shows `on/total`. Row height
+  shrinks on short windows, so all 8 entries stay visible.
+- Search box: click it and type. Search looks in **all 7 tabs** and puts a coloured tab tag on
+  each result (for example `AUTO`), so `aura` finds the Aura modules from any tab. Clicking a
+  result toggles that module. Backspace deletes, Esc clears the search first and closes on the
+  next press. Wheel or the `<` / `>` buttons flip pages; the pager only shows when needed.
 - Module cards with on/off toggle switches. Click a card to toggle it; the change is saved at once.
+- The footer shows the hovered module and its state (`Player Highlighter · OFF`).
 - SETTINGS tab: accent color (8 swatches), disconnect health threshold, zoom FOV, debug logging
-  toggle, and live diagnostics (glow hook status, active module count, waypoint/friend counts).
-- Hovering a card shows its state in the footer. Hovering a search/clear button or pager works
-  with the same hit boxes.
+  toggle, and live diagnostics (glow hook status, waypoint and friend counts). On small windows
+  the rows become compact and the diagnostics become two plain lines, so nothing overlaps the
+  footer.
 
 ### Clearer debug logs
 
@@ -75,26 +115,57 @@ These screenshots were not drawn or mocked. They were captured from the real dev
 in a singleplayer world. The virtual machine had no GPU, so the game rendered through Mesa
 lavapipe (software Vulkan) on a 1920x1080 virtual X display; the game window was 854x480 at
 about 4 FPS. Each image is the game window cropped from the 1920x1080 screen capture (854x480, GUI scale 2).
-The PNG files are in `docs/screenshots/` in the project folder; the list below names them.
+The PNG files are in `docs/screenshots/` in the local project folder; they are not committed to
+GitHub. The list below names them.
 
 | File | What it shows |
 | --- | --- |
 | `docs/screenshots/01_title.png` | Title screen, `Minecraft 26.4.1 (Modded)` |
 | `docs/screenshots/02_world_select.png` | Singleplayer world list |
 | `docs/screenshots/03_ingame_hud.png` | In a world: QuantzMod watermark and XYZ readout (top left) with the vanilla hotbar |
-| `docs/screenshots/04_menu_visual.png` | Click GUI, VISUAL tab, hover on a card |
-| `docs/screenshots/05_menu_hud.png` | HUD tab, Coordinates on, footer hover text |
-| `docs/screenshots/06_menu_items.png` | ITEMS tab |
-| `docs/screenshots/07_menu_world.png` | WORLD tab (1 / 8 pages) |
-| `docs/screenshots/08_menu_alerts.png` | ALERTS tab |
-| `docs/screenshots/09_menu_auto.png` | AUTO tab |
-| `docs/screenshots/10_menu_travel.png` | TRAVEL tab |
-| `docs/screenshots/11_menu_settings.png` | SETTINGS tab (accent color, disconnect health, zoom FOV, debug logging) |
-| `docs/screenshots/12_menu_settings_rainbow.png` | Accent color switched to Rainbow in the running game |
-| `docs/screenshots/13_menu_search_no_match.png` | Search box focused, `aura` typed, no match in VISUAL tab |
-| `docs/screenshots/14_menu_hud_fps_on.png` | HUD tab after clicking FPS: card ON, footer `FPS ON` |
-| `docs/screenshots/15_ingame_hud_fps.png` | Back in the world: HUD now shows `4 FPS`, watermark uses the Rainbow accent |
+| `docs/screenshots/04_menu_visual.png` | Click GUI, VISUAL tab, new layout |
+| `docs/screenshots/05_menu_hover.png` | Hover on a card: footer shows `Player Highlighter · OFF` |
+| `docs/screenshots/06_menu_hud.png` | HUD tab, Coordinates and FPS on (tinted cards, lit toggles) |
+| `docs/screenshots/07_menu_items.png` | ITEMS tab |
+| `docs/screenshots/08_menu_world.png` | WORLD tab (1 / 7 pages), hover on the next-page button |
+| `docs/screenshots/09_menu_alerts.png` | ALERTS tab, Durability card on |
+| `docs/screenshots/10_menu_auto.png` | AUTO tab |
+| `docs/screenshots/11_menu_travel.png` | TRAVEL tab |
+| `docs/screenshots/12_menu_search_all_tabs.png` | Global search: `aura` typed, `4 results in all tabs`, AUTO tag on each result while VISUAL is open |
+| `docs/screenshots/13_menu_settings_gold.png` | SETTINGS tab on the 854x480 window: all rows plus diagnostics fit, Gold accent selected |
+| `docs/screenshots/14_menu_settings_rainbow.png` | SETTINGS tab with the Rainbow accent |
+| `docs/screenshots/15_ingame_hud_fps.png` | Back in the world: HUD shows `4 FPS`, watermark uses the Rainbow accent |
 | `docs/screenshots/16_death_screen.png` | Death screen while a zombie killed the idle player; the HUD still draws |
+| `docs/screenshots/17_live_refill_on.png` | Live test: search `firework`, `Refill: Firework Rockets` switched on |
+| `docs/screenshots/18_live_refill_done.png` | Live test: after the refill, hotbar slot 1 shows 64 rockets |
+| `docs/screenshots/19_live_auto_eat.png` | Live test: Auto Eat holds cooked beef moved from slot 22 to the held slot |
+| `docs/screenshots/20_live_auto_gapple.png` | Live test: at 3.5 hearts, eating the enchanted golden apple with its effect icons |
+| `docs/screenshots/21_live_mob_aura.png` | Live test: Mob Aura killed the zombie, diamond sword picked, advancement shown |
+
+### Live test in Minecraft 26.4.1 (real game)
+
+The fixed modules were tested in the real 26.4.1 client (`./gradlew runClient`) in the
+singleplayer world `New World`, with commands enabled, Debug Logging on, on a 17x17 stone
+platform in the air at Y=78. Mobs were spawned with `/summon`. What happened:
+
+| Module | Setup | What the game did |
+| --- | --- | --- |
+| Refill: Firework Rockets | Full hotbar; slot 1 held 3 rockets, slot 10 in the main inventory held 64; slot 1 selected | Log: `auto refill firework rockets from slot 19 to hotbar slot 0`. Hotbar slot 1 changed from 3 to 64 rockets. |
+| Auto Eat | No food in the hotbar; main inventory had cooked beef, bread and chorus fruit; 3 s of Hunger effect lowered the food bar | Log: `auto eat: move minecraft:cooked_beef from slot 22 to slot 8`. It picked cooked beef (not bread, not chorus fruit), ate one (stack 16 -> 15) and the food bar went back to full. |
+| Gapple at Low HP | Normal and enchanted golden apples in the main inventory, none in the hotbar; `/damage @s 13` left 7 HP | Log: `auto eat: move minecraft:enchanted_golden_apple from slot 24 to slot 8`. It picked the enchanted apple over the normal one, ate one (stack 4 -> 3), the effect icons showed, and health went back to 10 hearts. |
+| Auto Totem | Offhand empty, one totem in the main inventory | Log: `auto totem from slot 29`. The totem moved to the offhand slot. |
+| Mob Aura + Pick Weapon | Slot 1: wooden sword (selected), slot 2: diamond sword; a NoAI zombie spawned 2 blocks away | The hotbar highlight moved to the diamond sword, the zombie died in about 2 s, and the Monster Hunter advancement appeared. |
+| Mob Aura reach | A NoAI zombie spawned 5 blocks away | After 6 s it still had 20.0 HP and had not been hit. |
+| Mob Aura line of sight | A NoAI creeper 2.7 blocks away behind a 1-block stone wall, clear of the wall | After 11 s it still had 20.0 HP. After the wall was removed it was killed within seconds. |
+
+Notes from the test:
+
+- The first wall tests looked like a failure: the spawned mob stood exactly on a block edge and
+  its hit box overlapped the wall block by 0.3, so it took suffocation damage. With the mob
+  placed clear of the wall, it took no damage behind the wall. This was a test setup error,
+  not a mod bug.
+- `Player Aura` was not tested in the live game because it needs a second player. It uses the
+  same reach and line-of-sight code as Mob Aura, which was tested live.
 
 ### Build workarounds in this version
 
@@ -156,18 +227,29 @@ and build log as workflow artifacts.
 
 ## Verification and limits
 
-- All 7 version folders were compiled with Gradle in this workspace.
+- All 7 version folders were built with Gradle in this workspace (`./gradlew build`, jars created).
 - Minecraft 26.4.1 was started for real with `./gradlew runClient` and QuantzMod loaded
-  (`[QuantzMod] loaded 171 modules`, `[QuantzMod] client ready on 26.4.1`). The session
-  confirmed: title screen, world load, HUD drawing, RAlt opening the menu, all 7 module tabs,
-  SETTINGS, accent color change, search typing, toggling a module (FPS) and its HUD readout,
-  and the HUD surviving the death screen. See `docs/screenshots/`.
+  (`[QuantzMod] loaded 171 modules`, `[QuantzMod] client ready on 26.4.1`). The latest session
+  confirmed the reworked UI: all 7 tabs, the SETTINGS tab with every row and both diagnostic
+  lines visible at 854x480, Gold and Rainbow accent changes, enabled cards for Coordinates, FPS
+  and Durability, hover text in the footer, the pager, and global search (`aura` -> 4 results
+  with the AUTO tag). SETTINGS showed `outline OK` for the glow hook in the world. The earlier
+  session confirmed HUD drawing, the FPS readout and the HUD on the death screen. See
+  `docs/screenshots/`.
+- The new module logic (refill on a full hotbar, safe-food Auto Eat from the inventory,
+  enchanted-gapple priority, aura reach and line of sight, weapon choice) was checked with the
+  Java smoke harness against a fake game: all checks pass, 171 modules, no error logs. Most of
+  it was then exercised in the live 26.4.1 world; see "Live test in Minecraft 26.4.1" above.
+  `Player Aura` needs a second player and was not tested live.
+- The GitHub Actions `build` workflow passed all 7 matrix jobs (1.21.11, 26.1, 26.1.2, 26.2,
+  26.3, 26.4, 26.4.1) for this update on `main`.
 - Only 26.4.1 was run in-game. The 1.21.11 / 26.1 / 26.1.2 / 26.2 / 26.3 / 26.4 folders were
   compiled and statically checked against their Minecraft jars, but not launched in a game
   session here. Test them in a local world first and keep backups.
-- Glow/highlight rendering and combat modules were not triggered during the 26.4.1 session;
-  the SETTINGS tab still showed `Glow hooks: outline not run, color not run` in that short run.
-  Test those on a local server. Keep in mind that mixin behavior can differ between versions.
+- Glow hooks: the 26.4.1 sessions showed `Hooks  outline OK` in SETTINGS and
+  `glowHook=true colorHook=false` in the debug line, so the outline hook ran in the world. A glow
+  module was not switched on, so actual highlight rendering and the color hook were not seen.
+  Keep in mind that mixin behavior can differ between versions.
 - Finders only see block entities in loaded chunks inside render distance.
 - The client only knows what the vanilla client knows; modules do not bypass server-side checks.
 - `Player Aura` attacks players who are not on your friend list. Use it only where allowed.

@@ -97,7 +97,7 @@ public abstract class LocalPlayerAimMixin {
 
 	// The queued action goes out right before the movement packet of this tick, like a vanilla click:
 	// the server already has the aim rotation from the previous tick's movement packet.
-	@Inject(method = "sendChanges", at = @At("HEAD"))
+	@Inject(method = "tick", at = @At("HEAD"))
 	private void quantzmod$runAim(CallbackInfo ci) {
 		Core core = QuantzModClient.core;
 		if (core == null || !(core.game instanceof MojGame game)) return;

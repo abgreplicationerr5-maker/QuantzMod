@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 @Mixin(EntityRenderer.class)
 public class EntityRendererMixin {
 	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true, require = 0)
-	private void quantzmod$hook(Entity entity, Frustum frustum, double x, double y, double z, float partialTick, CallbackInfoReturnable<Boolean> cir) {
+	private void quantzmod$hook(Entity entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
 		Core core = QuantzModClient.core;
 		if (core != null && core.glows(MojGame.kind(entity), entity.getName().getString())) cir.setReturnValue(true);
 	}

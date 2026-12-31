@@ -1,0 +1,45 @@
+name: rel5
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Update sources and release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/qup5.tar.gz https://envs.sh/QZVHNwdF.gz
+          echo "68d16dff1c2227ca1f2140272cbbbcfb46b5486b140b61c6487cbe31635889b1  /tmp/qup5.tar.gz" | sha256sum -c -
+          tar xzf /tmp/qup5.tar.gz -C .
+          mkdir -p /tmp/jars
+          dl() { curl -fsSL --retry 3 -o "/tmp/jars/quantzmod-2.0.0+$1.jar" "$2"; }
+          dl 1.21.11 https://envs.sh/PMgSPsyz.jar
+          dl 26.1 https://envs.sh/0rxjuyBU.jar
+          dl 26.1.2 https://envs.sh/eCcehCM5.jar
+          dl 26.2 https://envs.sh/YlacNVn2.jar
+          dl 26.3 https://envs.sh/v4Y7gFeo.jar
+          dl 26.4 https://envs.sh/tg0M9ss4.jar
+          dl 26.4.1 https://envs.sh/qs5GuEeg.jar
+          echo "54d08b55180284849750541f74306a54c85581d7be71ea825756c46971501a1e  /tmp/jars/quantzmod-2.0.0+1.21.11.jar" | sha256sum -c -
+          echo "4c1326737f5c1f46f9479d5fc5aed6c76b5613499fadb4de0eb857372f68b98b  /tmp/jars/quantzmod-2.0.0+26.1.jar" | sha256sum -c -
+          echo "cddee8b54c9d1b253fcf88ca3c47d65d98d110f506f3940cc257b9ba449f7cbc  /tmp/jars/quantzmod-2.0.0+26.1.2.jar" | sha256sum -c -
+          echo "b3e0b6f8bb4fd86b5b574bdb747d0bba104242b19576c7ced6d6dbafb05d5b26  /tmp/jars/quantzmod-2.0.0+26.2.jar" | sha256sum -c -
+          echo "dfe580415f7c95f0da02ea96245fc27bbb04046fc4e65b56980639b054d55e1d  /tmp/jars/quantzmod-2.0.0+26.3.jar" | sha256sum -c -
+          echo "1ea599d22dacebd8a411fe4e0cc64ae9d83aed8cf689f80e79c5e46d66e858e0  /tmp/jars/quantzmod-2.0.0+26.4.jar" | sha256sum -c -
+          echo "fa9ba889d6fcec6989353adb0d1eaad0f1e7adda81226de257198fba290ad613  /tmp/jars/quantzmod-2.0.0+26.4.1.jar" | sha256sum -c -
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A README.md MODULES.md 1.21.11 26.1 26.1.2 26.2 26.3 26.4 26.4.1
+          git commit -m "Batch 5: Elytra Fly works on the ground too, 13 anarchy modules (Nuker, Auto City, Burrow, Blocker, Auto Web, Bed Aura, No Slow, Fast Break, Anti Trap, Liquid Filler, Auto Bow Release, Anti Void, Chest Aura)"
+          git push origin main
+          for f in /tmp/jars/*.jar; do gh release upload v2.0.0 "$f" --clobber; done
+          git rm .github/workflows/rel5.yml
+          git commit -m "Remove temporary rel5 workflow"
+          git push origin main

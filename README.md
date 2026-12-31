@@ -2,11 +2,45 @@
 
 QuantzMod is a client-side Fabric utility mod for anarchy servers and singleplayer worlds.
 This version keeps the supplied QuantzMod base layout and improves it with a new menu,
-**80 new working modules**, per-module keybinds and a Coordinates quick toggle. Total:
-**192 modules** (112 from the base + 80 new). No placeholder modules. The full list is in
+**94 new working modules**, per-module keybinds and a Coordinates quick toggle. Total:
+**206 modules** (112 from the base + 94 new). No placeholder modules. The full list is in
 [MODULES.md](MODULES.md).
 
 ## Latest update (current build)
+
+### Movement and utility update (batch 4): 14 new modules and a fixed Elytra Fly
+
+**Elytra Fly (both modes).** The module now only steers a player who is gliding in the air:
+if you stand on the ground (even with the module on) nothing happens, so you first jump off a
+ledge and open the elytra or boost with a firework. In the air W/A/S/D or the arrow keys move
+horizontally along the camera yaw (level), Space goes up, Shift goes down and holding no key
+hovers in place. The camera pitch no longer steers. While the module steers, the vanilla
+glide physics is cancelled (`ElytraPhysicsMixin` on `LivingEntity.travelFallFlying` /
+`travelGliding`) and the move is applied by the core and carried by the normal position
+packet, so the player stops exactly when no key is held. Strict caps the speed at 1.4 b/t,
+Relaxed flies at `elytraSpeed` (1.8 b/t default, up to 2.5 b/t).
+
+**New modules (14).** `XRAY` (only ores, raw ore blocks, ancient debris, containers, spawners
+and vaults are drawn; chunk meshes reload on toggle), `NAMETAGS`, `TRAJECTORIES`, `HITBOXES`,
+`PACKET_FLY` (no-clip flight: 0.25 b/t Strict, 0.45 b/t Relaxed), `AUTO_FIREWORK`,
+`NAVIGATOR` (path finder with chat commands `!goto <x> <z>`, `!goto <x> <y> <z>`, `!goto`
+for the saved waypoint and `!stop`; A* over walkable cells, turns the camera yaw, holds the
+keys, replans when stuck and turns off at the target), `AUTO_TRAP`, `SELF_TRAP`,
+`HOLE_FILLER`, `FAST_PLACE`, `CHEST_STEALER`, `TRIGGER_BOT` and `PING_SPOOF` (holds every
+keep-alive reply for `pingSpoofMs`, 0 to 5000 ms in steps of 250, default 750, 0 = off).
+`SETTINGS` has a new **Ping spoof delay** row for it.
+
+**New mixins on all 7 versions:** `XRayBlockStateMixin`, `XRayFaceMixin`, `PingSpoofMixin`,
+`MinecraftAccessor`, `ElytraPhysicsMixin`.
+
+**What was checked for batch 4:** a plain-Java test harness (`coretest/CoreTest.java`) ran 73
+checks against the shared core (Elytra Fly ground/no-glide/hover/WASD/arrow keys/Space/Shift/
+pitch independence/Strict 1.4 cap/Relaxed 1.8-2.5, Packet Fly, Ping Spoof queue and delay,
+XRay list and reload, Trigger Bot with friend skip, Auto Firework, path finder commands, A*
+step-over of a wall and partial path), all passed; `./gradlew build` passed for all 7 versions
+(1.21.11, 26.1, 26.1.2, 26.2, 26.3, 26.4, 26.4.1). Mixin targets and field names were checked
+with `javap` against the deobfuscated jars of every version. The batch was **not** yet run in a
+live game; test on your server before relying on it.
 
 ### Anti-cheat bypass depth (batch 3): Strict (2b2t/Grim) and Relaxed (6b6t/Vanilla)
 

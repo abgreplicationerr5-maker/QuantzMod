@@ -38,6 +38,8 @@ public class QuantzModClient implements ClientModInitializer {
 		friendKey = key("friend", GLFW.GLFW_KEY_N, category);
 		Menu menu = new Menu(core);
 		Hud hud = new Hud(core);
+		// Chat commands of the path finder: !goto x z, !goto x y z, !stop.
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.ALLOW_CHAT.register(message -> !core.command(message));
 
 		HudElementRegistry.addLast(QuantzMod.id("hud"), (graphics, delta) -> hud.draw(new YarnCanvas(graphics)));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -47,6 +49,11 @@ public class QuantzModClient implements ClientModInitializer {
 				while (friendKey.wasPressed()) core.toggleFriend();
 				core.zooming = zoomKey.isPressed();
 				core.swimming = mc.player != null && mc.player.isTouchingWater();
+				// Arrow keys work like WASD in the fly modules and the path finder.
+				core.arrowUp = InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_UP);
+				core.arrowDown = InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_DOWN);
+				core.arrowLeft = InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_LEFT);
+				core.arrowRight = InputUtil.isKeyPressed(mc.getWindow(), GLFW.GLFW_KEY_RIGHT);
 				// Coords key (F9 by default) and per-module keybinds: edge-triggered
 				java.util.Set<Integer> now = new java.util.HashSet<>();
 				if (mc.currentScreen == null && mc.player != null) {

@@ -1,6 +1,6 @@
 # QuantzMod modules
 
-Total: **192 modules** (112 from the base project + 80 new in v2.0.0). Every module has working logic; there are no placeholder entries.
+Total: **206 modules** (112 from the base project + 94 new in v2.0.0). Every module has working logic; there are no placeholder entries.
 
 New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its current ON/OFF state, or use the search box.
 
@@ -212,7 +212,7 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `AVG_SPEED` — Average Speed **NEW**: Shows total distance divided by session time in m/s.
 - `REGION_COORDS` — Region File **NEW**: Shows the region file coordinates (r.X.Z) for your position. Respects Hide Coordinates.
 - `FLIGHT` — Flight **NEW**: Creative-style flight: WASD and yaw at the Flight Speed setting (`flightSpeed`, default 1.0), Jump up, Sneak down, hover otherwise.
-- `ELYTRA_FLY` — Elytra Fly **NEW**: Elytra flight along the look direction without fireworks. Strict never writes the velocity: vanilla glide physics only (about 1.5 b/t level, builds up over a few seconds; `elytraSpeed` is Relaxed only); Jump tips the view pitch up (3 degrees/tick, limit -60), Sneak tips it down (limit +45); when the server drops the flight in mid-air while falling, a one tick jump key tap reopens the elytra the vanilla way, at most once every 8 ticks for 40 missed ticks. Relaxed: zero-gravity flight at `elytraSpeed` (0.8 to 2.5 b/t, 1.8 default).
+- `ELYTRA_FLY` — Elytra Fly **NEW**: Only works while you are gliding in the air (jump off a ledge or use a firework first); on the ground it does nothing. W/A/S/D or the arrow keys move along the camera yaw (level), Space goes up, Shift goes down and no key held hovers in place; the camera pitch does not steer. The vanilla glide physics is skipped while the module steers (`ElytraPhysicsMixin`), the move is sent by the normal position packet. Strict caps the speed at 1.4 b/t; Relaxed flies at `elytraSpeed` (0.8 to 2.5 b/t, 1.8 default).
 - `NO_FALL` — No Fall **NEW**: Strict: never spoofs the ground in mid-air; when `fallDistance > 2` and the ground is within about 6 blocks it sends the Use Item packet for the water bucket with the downward aim rotation on the player (the packet carries the player rotation, the server raycasts along it), or places a cobweb at the feet cell from the hotbar. Relaxed: ground-sync while falling more than 2.5 blocks.
 - `ANTI_KB` — Anti Knockback **NEW**: Strict never edits the knockback packet (Grim measures the share taken); it presses the movement keys against the impulse (nearest of the eight directions, up to 45 ticks) like a counter-strafe: the TNT bench hit drops from -3.17 to -0.96 blocks. Relaxed: keeps Velocity % of the horizontal server velocity and 100% of the vertical part (0% = packet dropped).
 - `JESUS` — Jesus / Water Walk **NEW**: Lets you walk on water: keeps you at the surface with forward speed. Jump rises; Sneak still sinks and swims normally.
@@ -344,3 +344,29 @@ The 21 new modules in the latest update:
 - `CRITICALS` uses the packet mini-hop above; on 26.3, 26.4 and 26.4.1 the vanilla server kicks on a second position packet in one tick (`Invalid move player packet received`), so `CriticalsSendMixin` carries the hop offsets through the normal movement packet on three ticks and `PLAYER_AURA` / `MOB_AURA` wait for that hop before the hit.
 - `ANTI_KB` calls `Core.scaleKnockback` from `AntiKnockbackMixin`: vertical velocity always stays at 100%, horizontal velocity is multiplied by Velocity % (at 0% the packet is dropped).
 - Live check in 26.4.1 (final build): Anti-Cheat Mode switched Strict -> Relaxed -> Strict with the log lines `anti-cheat mode: Relaxed (6b6t/Vanilla) (elytra 1.8 b/t, velocity 0%, crystal delay 1t)` and `anti-cheat mode: Strict (2b2t/Grim) (elytra 1.35 b/t, velocity 15%, crystal delay 2t)`; Elytra Speed went 1.35 -> 1.4 -> 1.45 -> 1.4 -> 1.35; Velocity % went 15 -> 20 -> 15; a NoAI husk was killed with `MOB_AURA` + `CRITICALS` in Strict mode (hits of 2.82 = 1.5 x 1.88 without criticals), no kick and no new log errors; the disconnect screen showed no `[QuantzMod]` error. See README.md for details and what was not tested live.
+
+## Movement and utility update (batch 4)
+
+New modules (14):
+
+- **XRay** (`XRAY`, VISUAL): Hides every block that is not an ore, raw ore block, ancient debris, storage container (chest, barrel, hopper, shulker box), spawner or vault. Block meshes are reloaded when you toggle it. Client-side only; servers can still see what you mine.
+- **Name Tags** (`NAMETAGS`, VISUAL): Draws every player's name and distance above their head up to 128 blocks (green for friends).
+- **Trajectories** (`TRAJECTORIES`, VISUAL): Draws the predicted path of the held bow, crossbow, trident, ender pearl, egg, snowball, potion, XP bottle or wind charge until it hits a block.
+- **Hitboxes** (`HITBOXES`, VISUAL): Draws the bounding box of players (red, green for friends) and hostile mobs (gold) within 32 blocks.
+- **Packet Fly** (`PACKET_FLY`, TRAVEL): Flies without an elytra and through blocks (no clip) at a small step per tick: Strict 0.25 b/t, Relaxed 0.45 b/t. WASD or arrow keys along the camera yaw, Space up, Shift down. Turn off restores block collision.
+- **Auto Firework** (`AUTO_FIREWORK`, TRAVEL): While gliding normally (Elytra Fly off), uses a firework rocket from the hotbar when the glide gets slow (horizontal speed under 0.85 b/t or sinking faster than -0.35 b/t), then returns to the old hotbar slot.
+- **Path Finder (!goto)** (`NAVIGATOR`, TRAVEL): Baritone-style walker. Chat commands (the line is not sent to the server): `!goto <x> <z>`, `!goto <x> <y> <z>`, `!goto` (saved waypoint), `!stop`. A* search over walkable cells in a 48-block window (eight directions, jumps up one block, drops up to three, avoids water, lava, fire, cactus, cobwebs and powder snow), turns the camera yaw toward the next cell, holds Forward, Jump and Sprint, replans when stuck, and turns itself off with a chat message at the target. `#goto` and `#stop` work too.
+- **Auto Trap** (`AUTO_TRAP`, AUTO): Boxes the nearest non-friend player in with blocks on the feet sides, head sides and top cell. Uses obsidian, crying obsidian, ancient debris or bedrock from the hotbar and puts the old slot back.
+- **Self Trap** (`SELF_TRAP`, AUTO): Closes the four head-level sides and the cell above your head with the same blocks and restores the hotbar slot.
+- **Hole Filler** (`HOLE_FILLER`, AUTO): Finds empty 1x2 holes with an obsidian, crying obsidian, ancient debris or bedrock floor and four such walls within 5 blocks and fills one every 8 ticks.
+- **Fast Place** (`FAST_PLACE`, AUTO): Clears the vanilla right-click use delay every tick, so blocks and items can be used every tick.
+- **Chest Stealer** (`CHEST_STEALER`, AUTO): Shift-clicks items from an open container (chest, shulker box, barrel, ...) into your inventory, one slot every 2 ticks, and stops when the inventory has no free slot or stack room. Leaves your own inventory screen alone.
+- **Trigger Bot** (`TRIGGER_BOT`, AUTO): Attacks the non-friend player or hostile mob under the crosshair (about 9 degrees around it) when the attack is charged, skipping endermen and piglins.
+- **Ping Spoof** (`PING_SPOOF`, AUTO): Holds every keep-alive reply for the Ping Spoof Delay setting (`pingSpoofMs`, 0 to 5000 ms, step 250, default 750; 0 = off), so servers that measure ping from keep-alive replies show the larger ping. The reply is sent from the client tick when the delay is over.
+
+Fixes and settings:
+
+- `ELYTRA_FLY` works in both modes: it only moves a player who is gliding in the air, on the ground it does nothing; W/A/S/D or arrows move, Space up, Shift down, no key hovers, the camera pitch does not steer; Strict 1.4 b/t cap, Relaxed `elytraSpeed` (1.8 default up to 2.5).
+- `SETTINGS` has a new **Ping spoof delay** row (0 to 5000 ms, step 250) and the layout fits the extra row on small windows.
+- New mixins on all 7 versions: `XRayBlockStateMixin`, `XRayFaceMixin`, `PingSpoofMixin`, `MinecraftAccessor`, `ElytraPhysicsMixin`.
+- Checked so far: core logic test harness in plain Java (73 checks: Elytra Fly ground/air/hover/WASD/arrows/Space/Shift/pitch/Strict/Relaxed, Packet Fly, Ping Spoof queue and delay, XRay list and reload, Trigger Bot, Auto Firework, path finder commands, A* path with wall step-over and partial path) and `./gradlew build` for all 7 versions. Not yet tested in a running game for this batch.

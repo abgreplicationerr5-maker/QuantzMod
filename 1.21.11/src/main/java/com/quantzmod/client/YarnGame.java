@@ -305,4 +305,39 @@ public class YarnGame implements Game {
 				net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, me()));
 		return hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS ? -1 : feet.y - hit.getPos().y;
 	}
+
+	// ---------------------------------------------------------------- batch 4 hooks
+
+	public void reloadChunks() { mc.worldRenderer.reload(); }
+
+	public void sendKeepAlive(long id) {
+		if (mc.getNetworkHandler() != null) mc.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket(id));
+	}
+
+	public void fastPlace() { ((com.quantzmod.mixin.MinecraftAccessor) mc).quantzmod$setItemUseCooldown(0); }
+
+	public boolean usingItem() { return me().isUsingItem(); }
+
+	public int stealFromContainer(int max) {
+		if (!(mc.currentScreen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?> screen)) return -1;
+		if (screen instanceof net.minecraft.client.gui.screen.ingame.InventoryScreen) return -1;
+		net.minecraft.screen.ScreenHandler menu = screen.getScreenHandler();
+		var inv = me().getInventory();
+		int moved = 0;
+		for (int i = 0; i < menu.slots.size() && moved < max; i++) {
+			net.minecraft.screen.slot.Slot slot = menu.slots.get(i);
+			if (slot.inventory == inv) continue; // player's own inventory slots
+			ItemStack st = slot.getStack();
+			if (st.isEmpty()) continue;
+			boolean room = inv.getEmptySlot() >= 0;
+			for (int k = 0; k < 36 && !room; k++) {
+				ItemStack p = inv.getStack(k);
+				if (!p.isEmpty() && ItemStack.areItemsAndComponentsEqual(p, st) && p.getCount() < p.getMaxCount()) room = true;
+			}
+			if (!room) break;
+			mc.interactionManager.clickSlot(menu.syncId, i, 0, SlotActionType.QUICK_MOVE, me());
+			moved++;
+		}
+		return moved;
+	}
 }

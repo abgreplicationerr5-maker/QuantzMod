@@ -415,4 +415,41 @@ public class MojGame implements Game {
 				net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, me()));
 		return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? -1 : feet.y - hit.getLocation().y;
 	}
+
+	// ---------------------------------------------------------------- batch 4 hooks
+
+	public void reloadChunks() {
+		if (mc.level != null) mc.levelRenderer.allChanged();
+	}
+
+	public void sendKeepAlive(long id) {
+		if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.common.ServerboundKeepAlivePacket(id));
+	}
+
+	public void fastPlace() { ((com.quantzmod.mixin.MinecraftAccessor) mc).quantzmod$setRightClickDelay(0); }
+
+	public boolean usingItem() { return me().isUsingItem(); }
+
+	public int stealFromContainer(int max) {
+		if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen)) return -1;
+		if (screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) return -1;
+		net.minecraft.world.inventory.AbstractContainerMenu menu = screen.getMenu();
+		var inv = me().getInventory();
+		int moved = 0;
+		for (int i = 0; i < menu.slots.size() && moved < max; i++) {
+			net.minecraft.world.inventory.Slot slot = menu.slots.get(i);
+			if (slot.container == inv) continue; // player's own inventory slots
+			ItemStack st = slot.getItem();
+			if (st.isEmpty()) continue;
+			boolean room = inv.getFreeSlot() >= 0;
+			for (int k = 0; k < 36 && !room; k++) {
+				ItemStack p = inv.getItem(k);
+				if (!p.isEmpty() && ItemStack.isSameItemSameComponents(p, st) && p.getCount() < p.getMaxStackSize()) room = true;
+			}
+			if (!room) break;
+			mc.gameMode.handleContainerInput(menu.containerId, i, 0, ContainerInput.QUICK_MOVE, me());
+			moved++;
+		}
+		return moved;
+	}
 }

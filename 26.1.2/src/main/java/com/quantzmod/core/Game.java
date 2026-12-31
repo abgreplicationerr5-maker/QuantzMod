@@ -111,4 +111,15 @@ public interface Game {
 	default boolean aimTogether() { return false; }
 	/** Queues an action that the next movement packet aims at (x, y, z); the action runs right after that packet. */
 	default void silentUse(double x, double y, double z, Runnable action) {}
+	// ---------------------------------------------------------------- batch 4 hooks
+	/** Rebuilds all chunk meshes, for the XRay toggle. */
+	default void reloadChunks() {}
+	/** Sends a delayed keep-alive reply (Ping Spoof). */
+	default void sendKeepAlive(long id) {}
+	/** Removes the vanilla right-click use delay (Fast Place). */
+	default void fastPlace() {}
+	/** Shift-clicks up to max slots from the open container into the player inventory. -1 = no container open. */
+	default int stealFromContainer(int max) { return -1; }
+	/** True while the local player is using an item (eating, drawing a bow, blocking). */
+	default boolean usingItem() { return false; }
 }

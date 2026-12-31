@@ -325,15 +325,13 @@ public final class Menu {
 		int top = y + 17;
 		int bottom = y + h;
 		int avail = bottom - top;
-		int rows = 9;
-		boolean full = avail >= 323;
+		int rows = 11;
 		boolean tight = avail < 250;
-		int accentH, gap, rowH;
-		if (avail >= 420) { accentH = 40; gap = 4; rowH = 30; }
-		else if (avail >= 360) { accentH = 40; gap = 3; rowH = 28; }
-		else if (avail >= 323) { accentH = 34; gap = 2; rowH = 24; }
-		else if (!tight) { accentH = 28; gap = 2; rowH = Math.max(12, Math.min(22, (avail - 28 - 2 - rows * 2 - 24) / rows)); }
-		else { accentH = 18; gap = 0; rowH = Math.max(8, Math.min(14, (avail - 18) / rows)); }
+		boolean full = avail >= 360;
+		int accentH = tight ? 18 : (full ? 34 : 28);
+		int gap = tight ? 0 : (full ? 3 : 2);
+		int diag = tight || avail < 380 ? 22 : 44;
+		int rowH = Math.max(tight ? 8 : 12, Math.min(tight ? 14 : 26, (avail - accentH - gap - diag - rows * gap) / rows));
 		int cy = top;
 		btn = tight ? 12 : 16;
 		if (rowH < btn + 2) btn = Math.max(8, rowH - 2);
@@ -384,6 +382,16 @@ public final class Menu {
 		String es = Core.speedText(core.config.elytraSpeed) + " b/t";
 		c.text(es, valX + (valW - c.width(es)) / 2, cy + (rowH - 8) / 2, accent);
 		miniBtn(c, plusX, by, "+", core.config.elytraSpeed < 2.5 - 1e-9, () -> core.setElytraSpeed(core.config.elytraSpeed + 0.05));
+		cy += rowH + gap;
+
+		// Ping Spoof delay
+		box(c, x, cy, w, rowH, 6, CARD, BORDER);
+		c.text(narrow ? "Ping spoof" : "Ping spoof delay", x + 10, cy + (rowH - 8) / 2, TEXT);
+		by = cy + (rowH - btn) / 2;
+		miniBtn(c, minusX, by, "-", core.config.pingSpoofMs > 0, () -> core.setPingSpoofMs(core.config.pingSpoofMs - 250));
+		String ps = core.config.pingSpoofMs + " ms";
+		c.text(ps, valX + (valW - c.width(ps)) / 2, cy + (rowH - 8) / 2, accent);
+		miniBtn(c, plusX, by, "+", core.config.pingSpoofMs < 5000, () -> core.setPingSpoofMs(core.config.pingSpoofMs + 250));
 		cy += rowH + gap;
 
 		// Velocity %

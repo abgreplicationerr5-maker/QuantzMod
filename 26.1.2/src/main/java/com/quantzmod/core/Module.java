@@ -107,7 +107,12 @@ public enum Module {
 	AUTO_RECONNECT(Tab.AUTO,"Auto Reconnect"),
 	NEW_CHUNKS(Tab.WORLD,"New Chunks"), HOLE_ESP(Tab.WORLD,"Hole ESP"),
 	TRACERS(Tab.VISUAL,"Tracers"), BREADCRUMBS(Tab.VISUAL,"Breadcrumbs"), SHULKER_PEEK(Tab.VISUAL,"Shulker Peek"),
-	FREECAM(Tab.VISUAL,"Freecam"), NO_RENDER(Tab.VISUAL,"No Render");
+	FREECAM(Tab.VISUAL,"Freecam"), NO_RENDER(Tab.VISUAL,"No Render"),
+	XRAY(Tab.VISUAL,"XRay"), NAMETAGS(Tab.VISUAL,"Name Tags"), TRAJECTORIES(Tab.VISUAL,"Trajectories"), HITBOXES(Tab.VISUAL,"Hitboxes"),
+	PACKET_FLY(Tab.TRAVEL,"Packet Fly"), AUTO_FIREWORK(Tab.TRAVEL,"Auto Firework"), NAVIGATOR(Tab.TRAVEL,"Path Finder (!goto)"),
+	AUTO_TRAP(Tab.AUTO,"Auto Trap"), SELF_TRAP(Tab.AUTO,"Self Trap"), HOLE_FILLER(Tab.AUTO,"Hole Filler"),
+	FAST_PLACE(Tab.AUTO,"Fast Place"), CHEST_STEALER(Tab.AUTO,"Chest Stealer"), TRIGGER_BOT(Tab.AUTO,"Trigger Bot"),
+	PING_SPOOF(Tab.AUTO,"Ping Spoof");
 
 	public enum Tab { VISUAL, HUD, ITEMS, WORLD, ALERTS, AUTO, TRAVEL }
 	public final Tab tab;

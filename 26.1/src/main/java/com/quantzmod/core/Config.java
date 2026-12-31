@@ -21,6 +21,8 @@ public final class Config {
 	public int velocityPercent = 15;
 	/** Ticks between Crystal Aura attack/place actions (2 in Strict mode, 1 in Relaxed mode). */
 	public int crystalDelay = 2;
+	/** Delay of keep-alive replies in milliseconds for Ping Spoof; 0 turns the delay off. */
+	public int pingSpoofMs = 750;
 	private final Path file;
 
 	public Config(Path file) {
@@ -45,6 +47,7 @@ public final class Config {
 			acMode = number(p, "acMode", acMode, 0, 1);
 			velocityPercent = number(p, "velocityPercent", velocityPercent, 0, 100);
 			crystalDelay = number(p, "crystalDelay", crystalDelay, 1, 10);
+			pingSpoofMs = number(p, "pingSpoofMs", pingSpoofMs, 0, 5000);
 			coordsKey = Core.keyCode(p.getProperty("coordsKey", ""), coordsKey);
 			bindTrigger = number(p, "bindTrigger", bindTrigger, 0, 3);
 			reconnectDelay = number(p, "reconnectDelay", reconnectDelay, 1, 60);
@@ -96,6 +99,7 @@ public final class Config {
 		p.setProperty("acMode", "" + acMode);
 		p.setProperty("velocityPercent", "" + velocityPercent);
 		p.setProperty("crystalDelay", "" + crystalDelay);
+		p.setProperty("pingSpoofMs", "" + pingSpoofMs);
 		for (Map.Entry<Module, Integer> e : binds.entrySet()) p.setProperty("bind." + e.getKey().name(), "" + e.getValue());
 		try (Writer w = Files.newBufferedWriter(file)) {
 			p.store(w, "QuantzMod");

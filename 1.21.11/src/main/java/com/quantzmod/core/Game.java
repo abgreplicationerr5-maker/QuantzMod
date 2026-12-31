@@ -98,6 +98,11 @@ public interface Game {
 	void startFallFlying();
 	/** True when no block blocks the line from the eye to this world point. */
 	boolean lineOfSight(double x, double y, double z);
+
+	/** Line of sight to a face of the block at bx,by,bz: hitting that same block on another face is fine. */
+	default boolean lineOfSight(double x, double y, double z, int bx, int by, int bz) {
+		return lineOfSight(x, y, z);
+	}
 	/** Distance from the feet straight down to the first block within maxDist, or -1. */
 	double groundDistance(double maxDist);
 	/** True on 26.3+ servers, which kick when two position packets arrive in one tick. */
@@ -106,4 +111,15 @@ public interface Game {
 	default boolean aimTogether() { return false; }
 	/** Queues an action that the next movement packet aims at (x, y, z); the action runs right after that packet. */
 	default void silentUse(double x, double y, double z, Runnable action) {}
+	// ---------------------------------------------------------------- batch 4 hooks
+	/** Rebuilds all chunk meshes, for the XRay toggle. */
+	default void reloadChunks() {}
+	/** Sends a delayed keep-alive reply (Ping Spoof). */
+	default void sendKeepAlive(long id) {}
+	/** Removes the vanilla right-click use delay (Fast Place). */
+	default void fastPlace() {}
+	/** Shift-clicks up to max slots from the open container into the player inventory. -1 = no container open. */
+	default int stealFromContainer(int max) { return -1; }
+	/** True while the local player is using an item (eating, drawing a bow, blocking). */
+	default boolean usingItem() { return false; }
 }

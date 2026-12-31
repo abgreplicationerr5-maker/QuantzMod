@@ -25,6 +25,11 @@
 		"NoRenderParticlesMixin",
 		"ReconnectMixin",
 		"ContainerScreenInvoker",
-		"ShulkerPeekMixin"
+		"ShulkerPeekMixin",
+		"XRayBlockStateMixin",
+		"XRayFaceMixin",
+		"PingSpoofMixin",
+		"MinecraftAccessor",
+		"ElytraPhysicsMixin"
 	]
 }

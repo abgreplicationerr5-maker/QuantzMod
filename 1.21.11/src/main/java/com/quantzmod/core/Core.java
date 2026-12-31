@@ -23,8 +23,8 @@ public final class Core {
 	private static final double CRYSTAL_EXPOSURE = 0.4, CRYSTAL_SELF_MAX = 18.0, CRYSTAL_TARGET_MIN = 10.0;
 	/** Flight tuning: vertical speed in blocks per tick and the periodic micro-drop against the server flight check. */
 	private static final double FLIGHT_VERTICAL = 0.5, FLIGHT_DROP = 0.04, ELYTRA_VERTICAL = 0.5;
-	/** Anti-cheat tuning: strict elytra cap and natural glide sink, plus the per-mode setting defaults. */
-	private static final double ELYTRA_STRICT_CAP = 1.4, ELYTRA_STRICT_SINK = -0.017;
+	/** Anti-cheat tuning: strict elytra cap, packet fly step sizes, plus the per-mode setting defaults. */
+	private static final double ELYTRA_STRICT_CAP = 1.4, PACKET_FLY_STRICT = 0.25, PACKET_FLY_RELAXED = 0.45;
 	public static final double ELYTRA_STRICT_DEFAULT = 1.35, ELYTRA_RELAXED_DEFAULT = 1.8;
 	public static final int KB_STRICT_DEFAULT = 15, KB_RELAXED_DEFAULT = 0;
 	public static final String[] AC_MODE_NAMES = {"Strict (2b2t/Grim)", "Relaxed (6b6t/Vanilla)"};
@@ -36,6 +36,24 @@ public final class Core {
 			"minecraft:water", "minecraft:short_grass", "minecraft:grass", "minecraft:tall_grass", "minecraft:fern",
 			"minecraft:large_fern", "minecraft:dead_bush", "minecraft:snow", "minecraft:fire", "minecraft:soul_fire",
 			"minecraft:seagrass", "minecraft:tall_seagrass", "minecraft:vine", "minecraft:light", "minecraft:structure_void");
+
+	/** Blocks that XRay keeps visible; every other block is drawn invisible and its hidden faces are not culled. */
+	private static final Set<String> XRAY_VISIBLE = Set.of(
+			"minecraft:coal_ore", "minecraft:deepslate_coal_ore", "minecraft:iron_ore", "minecraft:deepslate_iron_ore",
+			"minecraft:copper_ore", "minecraft:deepslate_copper_ore", "minecraft:gold_ore", "minecraft:deepslate_gold_ore",
+			"minecraft:redstone_ore", "minecraft:deepslate_redstone_ore", "minecraft:emerald_ore", "minecraft:deepslate_emerald_ore",
+			"minecraft:lapis_ore", "minecraft:deepslate_lapis_ore", "minecraft:diamond_ore", "minecraft:deepslate_diamond_ore",
+			"minecraft:nether_gold_ore", "minecraft:nether_quartz_ore", "minecraft:ancient_debris",
+			"minecraft:raw_iron_block", "minecraft:raw_copper_block", "minecraft:raw_gold_block",
+			"minecraft:chest", "minecraft:trapped_chest", "minecraft:ender_chest", "minecraft:barrel", "minecraft:hopper",
+			"minecraft:dispenser", "minecraft:dropper", "minecraft:spawner", "minecraft:trial_spawner", "minecraft:vault",
+			"minecraft:budding_amethyst", "minecraft:amethyst_cluster", "minecraft:suspicious_sand", "minecraft:suspicious_gravel");
+	/** Auto Trap cells relative to the target feet cell: four sides at the feet, four at the head, then the top. */
+	private static final int[][] TRAP_CELLS = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {0, 2, 0}};
+	/** Self Trap cells: the four head-level sides, then the block above the head. */
+	private static final int[][] SELF_TRAP_CELLS = {{1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {0, 2, 0}};
+	/** Blocks the trap and fill modules may place, best first. */
+	private static final String[] FILL_BLOCKS = {"minecraft:obsidian", "minecraft:crying_obsidian", "minecraft:ender_chest", "minecraft:netherrack"};
 
 	public final Game game;
 	public final Config config;
@@ -164,11 +182,25 @@ public final class Core {
 	}
 	private int xpReturnSlot = -1, surroundX, surroundY, surroundZ, surroundReturnSlot;
 	/** Elytra flight recovery: true while we should be gliding, the tick when the next restart packet may go out, and ticks missed. */
-	private boolean elytraWantsFly;
-	private boolean jumpTap;
-	private int elytraRestartAt, elytraMissed;
 	/** Criticals hop for servers with one position packet per tick (26.3+): 0 idle, 1 up, 2 down, 3 return. */
 	private int critHopPhase, critHopTarget = -1, critHopTicks;
+	/** Arrow keys, set by the client tick hook: they move like WASD in the fly modules and the path finder. */
+	public boolean arrowUp, arrowDown, arrowLeft, arrowRight;
+	/** True while the elytra fly module steers this tick; the glide physics mixin is cancelled then. */
+	public boolean elytraControl;
+	/** Ping Spoof: delayed keep-alive replies {id, due time in ms}. */
+	private final List<long[]> pingReplies = new ArrayList<>();
+	/** XRay: last applied state, so chunk meshes reload when the module toggles. */
+	private boolean xrayApplied;
+	/** Packet Fly: active flag and whether it turned no-clip on. */
+	private boolean packetFlyActive, packetFlyNoClip;
+	/** Path finder (Baritone-style): target, planned path, next plan tick and stuck counter. */
+	private boolean navHasTarget, navKeysHeld;
+	private int navTX, navTY, navTZ, navPlanAt, navStuckTicks;
+	private List<int[]> navPath = new ArrayList<>();
+	private double navLastX, navLastY, navLastZ;
+	/** Chest Stealer, Auto Firework and Hole Filler timers. */
+	private int chestStealAt, fireworkNext, fireworkReturnSlot = -1, holeFillAt;
 
 	public Core(Game game, Path configFile) {
 		this.game = game;
@@ -364,6 +396,7 @@ public final class Core {
 		ticks++;
 		swappedThisTick = false;
 		placedThisTick = 0;
+		elytraControl = false;
 		safe("crit_hop", () -> { tickCritHop(); return true; });
 		safe("snapshot", () -> { snapshot(); return true; });
 		safe("world", this::updateWorld);
@@ -376,15 +409,21 @@ public final class Core {
 		if (!safe("player_aura", this::playerAura)) safe("aura", this::mobAura);
 		safe("crystal_aura", this::crystalAura);
 		safe("surround", this::surround);
+		safe("ping", () -> { pingTick(); return true; });
+		safe("fast_place", () -> { if (on(Module.FAST_PLACE)) game.fastPlace(); return true; });
 		safe("nofall", this::noFall);
 		safe("jesus", this::jesus);
 		safe("step", this::step);
 		safe("auto_tool", this::autoTool);
 		safe("scaffold", this::scaffold);
+		safe("auto_trap", this::autoTrap);
+		safe("self_trap", this::selfTrap);
+		safe("hole_filler", this::holeFiller);
 		safe("trail", () -> { trailTick(); return true; });
 		if (ticks % 10 == 0) safe("holes", () -> { scanHoles(); return true; });
 		boolean holdGravity = safe("flight", this::flight);
 		holdGravity |= safe("elytra_fly", this::elytraFly);
+		holdGravity |= safe("packet_fly", this::packetFly);
 		holdGravity |= safe("freecam", this::freecam);
 		if (holdGravity) {
 			if (!gravityHeld) {
@@ -396,6 +435,17 @@ public final class Core {
 			gravityHeld = false;
 		}
 		safe("movement", this::movement);
+		safe("navigator", () -> { navigator(); return true; });
+		safe("auto_firework", () -> { autoFirework(); return true; });
+		safe("trigger_bot", this::triggerBot);
+		safe("chest_stealer", () -> { chestStealer(); return true; });
+		safe("xray", () -> {
+			if (xrayApplied != on(Module.XRAY)) {
+				xrayApplied = on(Module.XRAY);
+				game.reloadChunks();
+			}
+			return true;
+		});
 		safe("visuals", this::visuals);
 		if (ticks == 600 && entities.stream().anyMatch(e -> glows(e.kind(), e.name())) && !glowHookRan) {
 			Log.info("WARNING: glow hook never ran. Highlighting mixin did not apply on this version.");
@@ -446,11 +496,18 @@ public final class Core {
 		lastTotems = -1;
 		dead = eating = nightVision = false;
 		throwingXp = xpActive = surroundHasCenter = surroundReturnSet = false;
-		elytraWantsFly = false;
-		elytraMissed = 0;
-		elytraRestartAt = 0;
-		jumpTap = false;
 		xpReturnSlot = -1;
+		elytraControl = false;
+		packetFlyActive = false;
+		packetFlyNoClip = false;
+		pingReplies.clear();
+		navHasTarget = false;
+		navKeysHeld = false;
+		navPath.clear();
+		fireworkNext = 0;
+		fireworkReturnSlot = -1;
+		chestStealAt = 0;
+		holeFillAt = 0;
 		gravityHeld = false;
 		lastHealth = -1;
 		travelled = topSpeed = fall = 0;
@@ -1123,65 +1180,34 @@ public final class Core {
 	}
 
 	/**
-	 * Elytra flight along the look direction without fireworks: Jump up, Sneak down.
-	 * Strict: vanilla gravity stays on, the horizontal speed is capped at 1.4 b/t and a small natural glide sink
-	 * (-0.017 b/t) keeps hover safe for the Grim simulation check. Relaxed: zero-gravity directional flight at
-	 * 1.8 b/t or more. START_FALL_FLYING is never sent while the server already sees the player gliding: the
-	 * vanilla server stops the flight when it gets that command from a player who is gliding. The command is only
-	 * sent again when the server dropped the flight in mid-air (for example after a collision).
+	 * Elytra flight control. It only works while the elytra is open in the air: first jump off a ledge and open it,
+	 * or boost with fireworks. On the ground nothing happens. W/A/S/D or the arrow keys move along the camera yaw
+	 * (level, not where the camera looks up or down), Space goes up, Shift goes down and no key held hovers in
+	 * place. The glide physics is replaced while this module steers (ElytraPhysicsMixin), so the player stops
+	 * exactly when no key is held. Strict caps the speed at 1.4 blocks per tick and sends no extra packets;
+	 * Relaxed flies up to 2.5 blocks per tick with zero gravity.
 	 * Returns true when the gravity override (noGravity) must stay on.
 	 */
 	private boolean elytraFly() {
-		if (jumpTap) {
-			// Release the restart tap after one tick so the next tick reports "jump not held" again.
-			jumpTap = false;
-			game.setDown(Key.JUMP, false);
+		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen() || !game.fallFlying() || game.onGround()) return false;
+		double forward = (keyForward() ? 1 : 0) - (keyBack() ? 1 : 0);
+		double strafe = (keyRight() ? 1 : 0) - (keyLeft() ? 1 : 0);
+		double speed = elytraSpeed();
+		double yaw = Math.toRadians(game.yaw());
+		double sin = Math.sin(yaw), cos = Math.cos(yaw);
+		double dx = -forward * sin - strafe * cos;
+		double dz = forward * cos - strafe * sin;
+		double len = Math.hypot(dx, dz);
+		if (len > 1e-6) {
+			dx = dx / len * speed;
+			dz = dz / len * speed;
 		}
-		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen()) {
-			elytraWantsFly = false;
-			elytraMissed = 0;
-			return false;
-		}
-		if (game.fallFlying()) {
-			elytraWantsFly = true;
-			elytraMissed = 0;
-			double yaw = Math.toRadians(game.yaw());
-			if (strict()) {
-				double speed = elytraSpeed();
-				double hx = -Math.sin(yaw) * speed, hz = Math.cos(yaw) * speed;
-				double hlen = Math.hypot(hx, hz);
-				if (hlen > ELYTRA_STRICT_CAP) {
-					hx = hx / hlen * ELYTRA_STRICT_CAP;
-					hz = hz / hlen * ELYTRA_STRICT_CAP;
-				}
-				double dy;
-				if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
-				else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
-				else dy = ELYTRA_STRICT_SINK;
-				game.setVelocity(hx, dy, hz);
-				return false;
-			}
-			double speed = elytraSpeed();
-			double dy = 0;
-			if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
-			else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
-			game.setVelocity(-Math.sin(yaw) * speed, dy, Math.cos(yaw) * speed);
-			return true;
-		}
-		if (elytraWantsFly) {
-			if (game.onGround() || ++elytraMissed > 40) {
-				elytraWantsFly = false;
-				elytraMissed = 0;
-			} else if (ticks >= elytraRestartAt && game.velocity()[1] < -0.2) {
-				elytraRestartAt = ticks + 8;
-				// A jump key press in the air is the vanilla way to open the elytra: the client itself sends
-				// START_FALL_FLYING together with the jump input, which is what Grim's elytra input check expects.
-				game.setDown(Key.JUMP, true);
-				jumpTap = true;
-				Log.debug("elytra fly: restart fall flying (jump tap)");
-			}
-		}
-		return false;
+		double dy = 0;
+		if (game.isDown(Key.JUMP)) dy = ELYTRA_VERTICAL;
+		else if (game.isDown(Key.SNEAK)) dy = -ELYTRA_VERTICAL;
+		elytraControl = true;
+		game.teleportLocal(game.x() + dx, game.y() + dy, game.z() + dz);
+		return true;
 	}
 
 	private void hold(Key key, boolean want) {
@@ -1388,11 +1414,12 @@ public final class Core {
 			double hx = nx + 0.5 + d[0] * 0.5, hy = ny + 0.5 + d[1] * 0.5, hz = nz + 0.5 + d[2] * 0.5;
 			double dist = Math.sqrt((hx - ex) * (hx - ex) + (hy - ey) * (hy - ey) + (hz - ez) * (hz - ez));
 			if (dist > reach) continue;
-			if (strict() && !game.lineOfSight(hx, hy, hz)) continue;
+			if (strict() && !game.lineOfSight(hx, hy, hz, nx, ny, nz)) continue;
 			final int bx = nx, by = ny, bz = nz;
 			final Face face = f;
 			final boolean off = offhand;
 			aimed(hx, hy, hz, () -> {
+				Log.debug("useOn " + bx + " " + by + " " + bz + " face " + face + " slot " + game.selectedSlot() + " item " + game.item(game.selectedSlot()).id());
 				game.useOn(bx, by, bz, face, off);
 				game.swingHand(off);
 			});
@@ -1445,7 +1472,7 @@ public final class Core {
 				if (water >= 0 && game.blockAt(bx, cell, bz).equals("minecraft:air")) {
 					int old = game.selectedSlot();
 					if (water != old) game.selectSlot(water);
-					final int ux = bx, uy = under, uz = bz;
+					// Water bucket: the server raycasts along the aim rotation and places the water on the ground block.
 					aimed(bx + 0.5, under + 1.0, bz + 0.5, () -> {
 						// The Use Item packet carries the player rotation and the server turns the player to it before
 						// the raycast, so the aim rotation must be on the player for this call.
@@ -1534,12 +1561,33 @@ public final class Core {
 			if (placeAgainst(bx, by, bz, false)) {
 				placed = true;
 				Log.debug("scaffold: bridge block at " + bx + " " + by + " " + bz);
+			} else {
+				// Bridge ahead: the next cell in the direction of travel, about two ticks before the player gets there,
+				// so the block is placed while the server still has the player on the ground.
+				// Look two ticks ahead along the direction of travel. The aim rotation goes out with the next tick's
+				// movement packet, computed from the eye position of that tick; arming one tick earlier keeps the eye
+				// before the target cell, so the aim yaw points forward like the camera instead of backward. Grim
+				// predicts the movement input along the packet yaw, so a backward yaw flags Simulation while walking.
+				double[] v = game.velocity();
+				double vh = Math.hypot(v[0], v[2]);
+				double step = Math.min(speed / 20.0, 0.5);
+				double lx = vh > 1e-6 ? v[0] / vh : 0, lz = vh > 1e-6 ? v[2] / vh : 0;
+				int nx = (int) Math.floor(game.x() + lx * step * 2.1), nz = (int) Math.floor(game.z() + lz * step * 2.1);
+				if (Math.abs(nx - bx) <= 1 && Math.abs(nz - bz) <= 1 && (nx == bx) != (nz == bz)
+						&& placeAgainst(nx, by, nz, false)) {
+					placed = true;
+					Log.debug("scaffold: bridge ahead at " + nx + " " + by + " " + nz);
+				}
 			}
 		} else {
-			int under = (int) Math.floor(game.y()) - 1;
+			int fy = (int) Math.floor(game.y());
+			int under = fy - 1;
 			if (placeAgainst(bx, under, bz, false)) {
 				placed = true;
 				Log.debug("scaffold: block under feet at " + bx + " " + under + " " + bz);
+			} else if (game.y() - fy > 0.7 && placeAgainst(bx, fy, bz, false)) {
+				placed = true;
+				Log.debug("scaffold: block at feet at " + bx + " " + fy + " " + bz);
 			}
 		}
 		if (slot != old) game.selectSlot(old);
@@ -1755,7 +1803,8 @@ public final class Core {
 
 	/** World overlays for the HUD: tracers, hole ESP, breadcrumbs and new chunk trails. */
 	public void overlays(Canvas c) {
-		if (!on(Module.TRACERS) && !on(Module.HOLE_ESP) && !on(Module.BREADCRUMBS) && !on(Module.NEW_CHUNKS)) return;
+		if (!on(Module.TRACERS) && !on(Module.HOLE_ESP) && !on(Module.BREADCRUMBS) && !on(Module.NEW_CHUNKS)
+				&& !on(Module.NAMETAGS) && !on(Module.HITBOXES) && !on(Module.TRAJECTORIES)) return;
 		try {
 			drawOverlays(c);
 		} catch (Throwable t) {
@@ -1827,6 +1876,91 @@ public final class Core {
 				line(c, cx, cy, tx, ty, col);
 			}
 		}
+		if (on(Module.HITBOXES)) {
+			for (Ent e : entities) {
+				if (distance(e.x(), e.y(), e.z()) > 32) continue;
+				boolean player = e.kind() == Kind.PLAYER, hostile = e.kind() == Kind.HOSTILE;
+				double hw = hostile ? 0.35 : 0.3, hh = player || hostile ? 1.8 : 0.7;
+				int col = player ? (isFriend(e.name()) || isFriend(e.uuid()) ? 0xFF4ADE80 : 0xFFFF5C5C) : hostile ? 0xFFFFD166 : 0xFFB9BFD4;
+				overlayBox(c, e.x() - hw, e.y(), e.z() - hw, e.x() + hw, e.y() + hh, e.z() + hw, col);
+			}
+		}
+		if (on(Module.NAMETAGS)) {
+			for (Ent e : entities) {
+				if (e.kind() != Kind.PLAYER) continue;
+				double dist = distance(e.x(), e.y(), e.z());
+				if (dist > 128) continue;
+				double[] s = game.toScreen(e.x(), e.y() + 2.15, e.z());
+				if (s == null || s[2] < 0.5) continue;
+				String text = e.name() + "  " + String.format(Locale.ROOT, "%.0fm", dist);
+				int w = c.width(text), tx = (int) Math.round(s[0]) - w / 2, ty = (int) Math.round(s[1]);
+				if (tx < -w || tx > sw + w || ty < -10 || ty > sh + 10) continue;
+				boolean friend = isFriend(e.name()) || isFriend(e.uuid());
+				c.fill(tx - 2, ty - 1, tx + w + 2, ty + 9, 0xA00A0C14);
+				c.text(text, tx, ty, friend ? 0xFF4ADE80 : (0xFF000000 | accent()));
+			}
+		}
+		if (on(Module.TRAJECTORIES)) drawTrajectory(c);
+	}
+
+	/** Draws the twelve edges of a world-space box on the HUD. */
+	private void overlayBox(Canvas c, double x1, double y1, double z1, double x2, double y2, double z2, int color) {
+		double[][] p = new double[8][];
+		for (int i = 0; i < 8; i++) {
+			p[i] = game.toScreen((i & 1) == 0 ? x1 : x2, (i & 2) == 0 ? y1 : y2, (i & 4) == 0 ? z1 : z2);
+			if (p[i] == null || p[i][2] <= 0.05) return;
+		}
+		int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+		for (int[] e : edges) {
+			line(c, (int) Math.round(p[e[0]][0]), (int) Math.round(p[e[0]][1]), (int) Math.round(p[e[1]][0]), (int) Math.round(p[e[1]][1]), color);
+		}
+	}
+
+	/** Trajectories: draws the predicted path of the held projectile as dots until it hits a block. */
+	private void drawTrajectory(Canvas c) {
+		String id = game.item(game.selectedSlot()).id();
+		double speed, gravity, drag;
+		switch (id) {
+			case "minecraft:ender_pearl", "minecraft:egg", "minecraft:snowball", "minecraft:experience_bottle",
+					"minecraft:splash_potion", "minecraft:lingering_potion", "minecraft:wind_charge" -> { speed = 1.5; gravity = 0.03; drag = 0.99; }
+			case "minecraft:bow" -> { if (!game.usingItem()) return; speed = 3.0; gravity = 0.05; drag = 0.99; }
+			case "minecraft:crossbow" -> { if (!game.usingItem()) return; speed = 3.15; gravity = 0.05; drag = 0.99; }
+			case "minecraft:trident" -> { if (!game.usingItem()) return; speed = 2.5; gravity = 0.05; drag = 0.99; }
+			default -> { return; }
+		}
+		double yaw = Math.toRadians(game.yaw()), pitch = Math.toRadians(game.pitch());
+		double x = game.x(), y = game.y() + game.eyeHeight() - 0.1, z = game.z();
+		double[] v = game.velocity();
+		double vx = -Math.sin(yaw) * Math.cos(pitch) * speed + v[0];
+		double vy = -Math.sin(pitch) * speed + v[1];
+		double vz = Math.cos(yaw) * Math.cos(pitch) * speed + v[2];
+		int col = 0xFF000000 | accent(), sw = c.screenWidth(), sh = c.screenHeight();
+		for (int t = 0; t < 160; t++) {
+			double nx = x + vx, ny = y + vy, nz = z + vz;
+			String at = game.blockAt((int) Math.floor(nx), (int) Math.floor(ny), (int) Math.floor(nz));
+			boolean hit = !replaceable(at) && !isFluid(at);
+			x = nx; y = ny; z = nz;
+			if (hit) {
+				double[] s = game.toScreen(x, y, z);
+				if (s != null && s[2] > 0.05) {
+					int px = (int) Math.round(s[0]), py = (int) Math.round(s[1]);
+					if (px >= 0 && py >= 0 && px < sw && py < sh) c.fill(px - 2, py - 2, px + 3, py + 3, 0xFFFF5C5C);
+				}
+				break;
+			}
+			if (t % 2 == 0) {
+				double[] s = game.toScreen(x, y, z);
+				if (s != null && s[2] > 0.05) {
+					int px = (int) Math.round(s[0]), py = (int) Math.round(s[1]);
+					if (px >= -2 && py >= -2 && px <= sw + 2 && py <= sh + 2) c.fill(px - 1, py - 1, px + 1, py + 1, col);
+				}
+			}
+			vy -= gravity;
+			vx *= drag;
+			vy *= drag;
+			vz *= drag;
+			if (y < -128) break;
+		}
 	}
 
 	private static void line(Canvas c, int x1, int y1, int x2, int y2, int color) {
@@ -1842,6 +1976,580 @@ public final class Core {
 			int x = x1 + (int) Math.round((double) dx * i / steps), y = y1 + (int) Math.round((double) dy * i / steps);
 			c.fill(x - 1, y - 1, x + 1, y + 1, color);
 		}
+	}
+
+	// ---------------------------------------------------------------- batch 4 modules
+
+	/** Shared movement input for the fly modules: WASD or the arrow keys. */
+	private boolean keyForward() { return game.isDown(Key.FORWARD) || arrowUp; }
+	private boolean keyBack() { return game.isDown(Key.BACK) || arrowDown; }
+	private boolean keyLeft() { return game.isDown(Key.LEFT) || arrowLeft; }
+	private boolean keyRight() { return game.isDown(Key.RIGHT) || arrowRight; }
+
+	/** True when XRay keeps this block visible: ores, storage containers and spawners. */
+	public static boolean xrayVisible(String id) {
+		return id != null && (XRAY_VISIBLE.contains(id) || id.endsWith("shulker_box"));
+	}
+
+	/**
+	 * Packet Fly: flies without an elytra. Each tick the player moves a small step (no gravity, no block
+	 * collision) and the normal position packet carries it. WASD or the arrow keys move along the camera yaw,
+	 * Space up, Shift down. Strict moves 0.25 blocks per tick, Relaxed 0.45.
+	 */
+	private boolean packetFly() {
+		if (!on(Module.PACKET_FLY) || dead || game.screenOpen()) {
+			packetFlyStop();
+			return false;
+		}
+		if (!packetFlyActive) {
+			packetFlyActive = true;
+			game.setNoClip(true);
+			packetFlyNoClip = true;
+		}
+		double forward = (keyForward() ? 1 : 0) - (keyBack() ? 1 : 0);
+		double strafe = (keyRight() ? 1 : 0) - (keyLeft() ? 1 : 0);
+		double speed = strict() ? PACKET_FLY_STRICT : PACKET_FLY_RELAXED;
+		double yaw = Math.toRadians(game.yaw());
+		double sin = Math.sin(yaw), cos = Math.cos(yaw);
+		double dx = -forward * sin - strafe * cos;
+		double dz = forward * cos - strafe * sin;
+		double len = Math.hypot(dx, dz);
+		if (len > 1.0) {
+			dx /= len;
+			dz /= len;
+		}
+		double dy = 0;
+		if (game.isDown(Key.JUMP)) dy = 1;
+		else if (game.isDown(Key.SNEAK)) dy = -1;
+		game.teleportLocal(game.x() + dx * speed, game.y() + dy * speed, game.z() + dz * speed);
+		return true;
+	}
+
+	private void packetFlyStop() {
+		if (!packetFlyActive) return;
+		packetFlyActive = false;
+		if (packetFlyNoClip) {
+			game.setNoClip(false);
+			packetFlyNoClip = false;
+		}
+	}
+
+	/** Ping Spoof: holds one keep-alive reply for the configured delay. False when the reply should go out at once. */
+	public boolean queueKeepAlive(long id) {
+		int ms = Math.max(0, Math.min(5000, config.pingSpoofMs));
+		if (ms <= 0 || pingReplies.size() >= 6) return false;
+		pingReplies.add(new long[]{id, System.currentTimeMillis() + ms});
+		return true;
+	}
+
+	private void pingTick() {
+		if (pingReplies.isEmpty()) return;
+		long now = System.currentTimeMillis();
+		for (Iterator<long[]> it = pingReplies.iterator(); it.hasNext();) {
+			long[] e = it.next();
+			if (now >= e[1]) {
+				it.remove();
+				game.sendKeepAlive(e[0]);
+			}
+		}
+	}
+
+	public void setPingSpoofMs(int ms) {
+		config.pingSpoofMs = Math.max(0, Math.min(5000, ms));
+		config.save();
+		Log.info("ping spoof: " + config.pingSpoofMs + " ms");
+	}
+
+	/** Auto Firework: uses a rocket while gliding normally when the glide gets slow or starts to sink. */
+	private void autoFirework() {
+		boolean active = on(Module.AUTO_FIREWORK) && !dead && !game.screenOpen() && game.fallFlying() && !game.onGround() && !on(Module.ELYTRA_FLY);
+		if (!active) {
+			if (fireworkReturnSlot >= 0) {
+				game.selectSlot(fireworkReturnSlot);
+				fireworkReturnSlot = -1;
+			}
+			return;
+		}
+		if (ticks < fireworkNext) return;
+		int cur = game.selectedSlot();
+		if (!game.item(cur).id().equals("minecraft:firework_rocket")) {
+			double[] v = game.velocity();
+			if (Math.hypot(v[0], v[2]) > 0.85 && v[1] > -0.35) return; // still gliding fast enough
+			int slot = hotbarSlot("minecraft:firework_rocket");
+			if (slot < 0) return;
+			if (fireworkReturnSlot < 0) fireworkReturnSlot = cur;
+			game.selectSlot(slot);
+			fireworkNext = ticks + 1; // the server learns the slot change on the next tick
+			return;
+		}
+		game.useItem(false);
+		fireworkNext = ticks + 12;
+		Log.debug("auto firework: rocket used");
+		if (fireworkReturnSlot >= 0 && fireworkReturnSlot != cur) {
+			game.selectSlot(fireworkReturnSlot);
+			fireworkReturnSlot = -1;
+		}
+	}
+
+	/** Chest Stealer: shift-clicks items from the open container into the inventory, one slot every 2 ticks. */
+	private void chestStealer() {
+		if (!on(Module.CHEST_STEALER) || dead || ticks < chestStealAt) return;
+		if (!game.screenOpen()) return;
+		chestStealAt = ticks + 2;
+		int moved = game.stealFromContainer(1);
+		if (moved > 0) Log.debug("chest stealer: moved " + moved + " slot");
+	}
+
+	/** Trigger Bot: attacks the player or hostile mob under the crosshair when the attack is charged. */
+	private boolean triggerBot() {
+		if (!on(Module.TRIGGER_BOT) || dead || eating || throwingXp || game.screenOpen() || !game.attackReady() || critHopPhase != 0) return false;
+		double range = Math.max(1.0, game.attackRange()) + 0.35;
+		double yaw = Math.toRadians(game.yaw()), pitch = Math.toRadians(game.pitch());
+		double lx = -Math.sin(yaw) * Math.cos(pitch), ly = -Math.sin(pitch), lz = Math.cos(yaw) * Math.cos(pitch);
+		double eye = game.y() + game.eyeHeight();
+		Ent best = null;
+		double bestDot = 0.988; // about 9 degrees around the crosshair
+		for (Ent e : game.entities()) {
+			if (e.kind() != Kind.PLAYER && e.kind() != Kind.HOSTILE) continue;
+			if (e.kind() == Kind.PLAYER && (isFriend(e.name()) || isFriend(e.uuid()))) continue;
+			if (e.type().endsWith("enderman") || e.type().endsWith("piglin")) continue;
+			double dx = e.x() - game.x(), dy = e.y() + (e.kind() == Kind.PLAYER ? 0.9 : 0.8) - eye, dz = e.z() - game.z();
+			double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			if (dist > range || dist < 0.05) continue;
+			double dot = (dx * lx + dy * ly + dz * lz) / dist;
+			if (dot > bestDot && game.canSee(e.id())) {
+				bestDot = dot;
+				best = e;
+			}
+		}
+		if (best == null) return false;
+		game.attack(best.id());
+		Log.debug("trigger bot: attack " + best.name());
+		return true;
+	}
+
+	/** Picks obsidian (or another trap block) from the hotbar, or -1. */
+	private int fillSlot() {
+		int sel = game.selectedSlot();
+		for (String id : FILL_BLOCKS) if (sel >= 0 && sel < 9 && game.item(sel).id().equals(id)) return sel;
+		for (String id : FILL_BLOCKS) for (int i = 0; i < 9; i++) if (game.item(i).id().equals(id)) return i;
+		return -1;
+	}
+
+	/** Auto Trap: boxes the nearest non-friend player in with blocks on the feet, head and top cells. */
+	private boolean autoTrap() {
+		if (!on(Module.AUTO_TRAP) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (placedThisTick >= placementBudget()) return false;
+		Ent target = null;
+		double reach = Math.max(2.0, game.blockRange()) + 1.5;
+		double best = reach * reach;
+		for (Ent e : game.entities()) {
+			if (e.kind() != Kind.PLAYER || isFriend(e.name()) || isFriend(e.uuid()) || !game.alive(e.id()) || !game.canSee(e.id())) continue;
+			double dx = e.x() - game.x(), dy = e.y() - game.y(), dz = e.z() - game.z();
+			double d = dx * dx + dy * dy + dz * dz;
+			if (d < best) {
+				best = d;
+				target = e;
+			}
+		}
+		if (target == null) return false;
+		int slot = fillSlot();
+		if (slot < 0) return false;
+		int old = game.selectedSlot();
+		if (slot != old) game.selectSlot(slot);
+		int tx = (int) Math.floor(target.x()), ty = (int) Math.floor(target.y()), tz = (int) Math.floor(target.z());
+		boolean placed = false;
+		for (int[] o : TRAP_CELLS) {
+			if (placedThisTick >= placementBudget()) break;
+			if (placeAgainst(tx + o[0], ty + o[1], tz + o[2], false)) {
+				placed = true;
+				Log.debug("auto trap: block at " + (tx + o[0]) + " " + (ty + o[1]) + " " + (tz + o[2]));
+				break;
+			}
+		}
+		if (slot != old) game.selectSlot(old);
+		return placed;
+	}
+
+	/** Self Trap: closes the four head-level sides and the cell above the head with obsidian. */
+	private boolean selfTrap() {
+		if (!on(Module.SELF_TRAP) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (placedThisTick >= placementBudget()) return false;
+		int slot = fillSlot();
+		if (slot < 0) return false;
+		int old = game.selectedSlot();
+		if (slot != old) game.selectSlot(slot);
+		int bx = (int) Math.floor(game.x()), by = (int) Math.floor(game.y()), bz = (int) Math.floor(game.z());
+		boolean placed = false;
+		for (int[] o : SELF_TRAP_CELLS) {
+			if (placedThisTick >= placementBudget()) break;
+			if (placeAgainst(bx + o[0], by + o[1], bz + o[2], false)) {
+				placed = true;
+				Log.debug("self trap: block at " + (bx + o[0]) + " " + (by + o[1]) + " " + (bz + o[2]));
+				break;
+			}
+		}
+		if (slot != old) game.selectSlot(old);
+		return placed;
+	}
+
+	private static boolean holeBlock(String id) {
+		return id.equals("minecraft:obsidian") || id.equals("minecraft:bedrock") || id.equals("minecraft:crying_obsidian") || id.equals("minecraft:ancient_debris");
+	}
+
+	/** True when x y z is an empty two-cell hole with a floor and four walls a player could stand in. */
+	private boolean holeCell(int x, int y, int z) {
+		if (!replaceable(game.blockAt(x, y, z)) || !replaceable(game.blockAt(x, y + 1, z)) || !holeBlock(game.blockAt(x, y - 1, z))) return false;
+		for (int[] d : SIDES) if (!holeBlock(game.blockAt(x + d[0], y, z + d[1]))) return false;
+		return true;
+	}
+
+	/** Hole Filler: fills nearby empty holes with obsidian so nobody can jump into them. */
+	private boolean holeFiller() {
+		if (!on(Module.HOLE_FILLER) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (placedThisTick >= placementBudget()) return false;
+		if (ticks < holeFillAt) return false;
+		holeFillAt = ticks + 8;
+		int slot = fillSlot();
+		if (slot < 0) return false;
+		int px = (int) Math.floor(game.x()), py = (int) Math.floor(game.y()), pz = (int) Math.floor(game.z());
+		int old = game.selectedSlot();
+		if (slot != old) game.selectSlot(slot);
+		boolean placed = false;
+		for (int r = 1; r <= 5 && !placed; r++) {
+			for (int x = px - r; x <= px + r && !placed; x++) {
+				for (int z = pz - r; z <= pz + r && !placed; z++) {
+					if (Math.max(Math.abs(x - px), Math.abs(z - pz)) != r) continue;
+					for (int y = py - 1; y <= py + 1 && !placed; y++) {
+						if (x == px && z == pz && (y == py || y == py + 1)) continue; // own body cells
+						if (!holeCell(x, y, z)) continue;
+						if (placeAgainst(x, y, z, false)) {
+							placed = true;
+							Log.debug("hole filler: block at " + x + " " + y + " " + z);
+						}
+					}
+				}
+			}
+		}
+		if (slot != old) game.selectSlot(old);
+		return placed;
+	}
+
+	/** Handles the path finder chat commands !goto x z, !goto x y z, !goto (waypoint) and !stop. True when the line was a command. */
+	public boolean command(String message) {
+		String line = message.trim();
+		String lower = line.toLowerCase(Locale.ROOT);
+		boolean stop = lower.equals("!stop") || lower.equals("#stop");
+		boolean go = lower.startsWith("!goto") || lower.startsWith("#goto");
+		if (!stop && !go) return false;
+		if (!game.inWorld()) {
+			game.message("Path: join a world first", false);
+			return true;
+		}
+		if (stop) {
+			if (on(Module.NAVIGATOR)) toggle(Module.NAVIGATOR);
+			navHasTarget = false;
+			navPath.clear();
+			navReleaseKeys();
+			game.message("Path: stopped", true);
+			return true;
+		}
+		String rest = line.length() > 5 ? line.substring(5).trim() : "";
+		String[] a = rest.isEmpty() ? new String[0] : rest.split("\\s+");
+		try {
+			if (a.length == 0) {
+				String saved = config.points.get("waypoint");
+				if (saved == null) {
+					game.message("Path: use !goto <x> <z> or !goto <x> <y> <z>", false);
+					return true;
+				}
+				String[] p = saved.split(" ");
+				navTX = Integer.parseInt(p[0]);
+				navTY = Integer.parseInt(p[1]);
+				navTZ = Integer.parseInt(p[2]);
+			} else if (a.length == 2) {
+				navTX = Integer.parseInt(a[0]);
+				navTY = (int) Math.floor(game.y());
+				navTZ = Integer.parseInt(a[1]);
+			} else if (a.length >= 3) {
+				navTX = Integer.parseInt(a[0]);
+				navTY = Integer.parseInt(a[1]);
+				navTZ = Integer.parseInt(a[2]);
+			} else {
+				game.message("Path: use !goto <x> <z> or !goto <x> <y> <z>", false);
+				return true;
+			}
+		} catch (NumberFormatException e) {
+			game.message("Path: coordinates must be numbers", false);
+			return true;
+		}
+		if (Math.abs(navTX) > 30000000 || Math.abs(navTZ) > 30000000) {
+			game.message("Path: coordinates too far", false);
+			return true;
+		}
+		navHasTarget = true;
+		navPath.clear();
+		navPlanAt = 0;
+		navStuckTicks = 0;
+		if (!on(Module.NAVIGATOR)) toggle(Module.NAVIGATOR);
+		game.message("Path: going to " + navTX + " " + navTY + " " + navTZ, true);
+		Log.info("path: target " + navTX + " " + navTY + " " + navTZ);
+		return true;
+	}
+
+	/** One-line status for the HUD. */
+	public String navigatorStatus() {
+		if (!on(Module.NAVIGATOR) || !navHasTarget) return "Path: no target (!goto x z)";
+		double d = Math.hypot(navTX + 0.5 - game.x(), navTZ + 0.5 - game.z());
+		return d < 1.2 ? "Path: arrived" : String.format(Locale.ROOT, "Path: %.0fm to %d %d %d", d, navTX, navTY, navTZ);
+	}
+
+	private void navReleaseKeys() {
+		if (!navKeysHeld) return;
+		hold(Key.FORWARD, false);
+		hold(Key.JUMP, false);
+		hold(Key.SPRINT, false);
+		navKeysHeld = false;
+	}
+
+	private static float turnToward(float cur, float target, float max) {
+		float delta = target - cur;
+		while (delta > 180f) delta -= 360f;
+		while (delta < -180f) delta += 360f;
+		return cur + Math.max(-max, Math.min(max, delta));
+	}
+
+	/** True for a block a walking player passes through: air and non-solid plants, signs and redstone parts. */
+	private static boolean navPassable(String id) {
+		if (id.equals("minecraft:air") || id.equals("minecraft:cave_air") || id.equals("minecraft:void_air")) return true;
+		if (isFluid(id)) return false;
+		if (id.equals("minecraft:lava") || id.equals("minecraft:fire") || id.equals("minecraft:soul_fire") || id.equals("minecraft:cobweb")
+				|| id.equals("minecraft:powder_snow") || id.equals("minecraft:magma_block") || id.equals("minecraft:cactus")
+				|| id.equals("minecraft:sweet_berry_bush") || id.equals("minecraft:wither_rose")) return false;
+		return id.endsWith("_sign") || id.endsWith("_banner") || id.endsWith("_button") || id.endsWith("_pressure_plate")
+				|| id.endsWith("_carpet") || id.endsWith("_sapling") || id.endsWith("_tulip") || id.endsWith("_flower")
+				|| id.endsWith("_torch") || id.equals("minecraft:short_grass") || id.equals("minecraft:tall_grass")
+				|| id.equals("minecraft:fern") || id.equals("minecraft:large_fern") || id.equals("minecraft:dead_bush")
+				|| id.equals("minecraft:snow") || id.equals("minecraft:lever") || id.equals("minecraft:redstone_wire")
+				|| id.equals("minecraft:tripwire") || id.equals("minecraft:tripwire_hook") || id.equals("minecraft:string")
+				|| id.endsWith("_rail") || id.equals("minecraft:vine") || id.equals("minecraft:ladder") || id.equals("minecraft:scaffolding")
+				|| id.equals("minecraft:seagrass") || id.equals("minecraft:tall_seagrass") || id.equals("minecraft:kelp")
+				|| id.equals("minecraft:kelp_plant") || id.equals("minecraft:sugar_cane") || id.equals("minecraft:dandelion")
+				|| id.equals("minecraft:poppy") || id.equals("minecraft:blue_orchid") || id.equals("minecraft:azure_bluet")
+				|| id.equals("minecraft:oxeye_daisy") || id.equals("minecraft:cornflower") || id.equals("minecraft:lily_of_the_valley")
+				|| id.equals("minecraft:allium") || id.equals("minecraft:lilac") || id.equals("minecraft:rose_bush")
+				|| id.equals("minecraft:peony") || id.equals("minecraft:sunflower") || id.equals("minecraft:glow_lichen") || id.equals("minecraft:light");
+	}
+
+	private static boolean navSafeGround(String id) {
+		return !navPassable(id) && !isFluid(id) && !id.equals("minecraft:lava") && !id.equals("minecraft:magma_block")
+				&& !id.equals("minecraft:cactus") && !id.equals("minecraft:fire") && !id.equals("minecraft:soul_fire")
+				&& !id.equals("minecraft:powder_snow") && !id.equals("minecraft:cobweb");
+	}
+
+	/** True when a player can stand with feet at x y z: free feet and head cells, safe solid ground below. */
+	private boolean navStandable(int x, int y, int z) {
+		return navPassable(game.blockAt(x, y, z)) && navPassable(game.blockAt(x, y + 1, z)) && navSafeGround(game.blockAt(x, y - 1, z));
+	}
+
+	private record NavNode(int x, int y, int z, double g, double f) {}
+
+	private static long navKey(int x, int y, int z) {
+		return ((long) (x + 33554432) << 38) | ((long) (z + 33554432) << 12) | (y + 2048);
+	}
+
+	private static double navHeuristic(int x, int y, int z, int gx, int gy, int gz) {
+		double dx = Math.abs(x - gx), dz = Math.abs(z - gz);
+		return Math.max(dx, dz) + 0.4142 * Math.min(dx, dz) + Math.abs(y - gy) * 1.4;
+	}
+
+	/** A* search state with a per-plan block cache, so every world block is read once. */
+	private final class NavPlan {
+		final int gx, gy, gz;
+		final Map<Long, Double> g = new HashMap<>();
+		final Map<Long, Long> came = new HashMap<>();
+		final Map<Long, int[]> coords = new HashMap<>();
+		final Map<Long, String> blocks = new HashMap<>();
+		final PriorityQueue<NavNode> open = new PriorityQueue<>(Comparator.comparingDouble(NavNode::f));
+
+		NavPlan(int gx, int gy, int gz) {
+			this.gx = gx;
+			this.gy = gy;
+			this.gz = gz;
+		}
+
+		String block(int x, int y, int z) {
+			long k = navKey(x, y, z);
+			String id = blocks.get(k);
+			if (id == null) {
+				id = game.blockAt(x, y, z);
+				blocks.put(k, id);
+			}
+			return id;
+		}
+
+		boolean passable(int x, int y, int z) { return navPassable(block(x, y, z)); }
+
+		boolean standable(int x, int y, int z) {
+			return navPassable(block(x, y, z)) && navPassable(block(x, y + 1, z)) && navSafeGround(block(x, y - 1, z));
+		}
+
+		void relax(int x, int y, int z, double cost, long from) {
+			long key = navKey(x, y, z);
+			if (cost >= g.getOrDefault(key, Double.MAX_VALUE) - 1e-9) return;
+			g.put(key, cost);
+			came.put(key, from);
+			coords.put(key, new int[]{x, y, z});
+			open.add(new NavNode(x, y, z, cost, cost + navHeuristic(x, y, z, gx, gy, gz)));
+		}
+	}
+
+	/**
+	 * A* path over walkable cells for the path finder. Flat moves in eight directions, jumps up one block and
+	 * drops up to three blocks. Water, lava, fire and other hazards are avoided. The search covers 48 blocks
+	 * around the player and target; when the target is farther away it returns the path to the closest reached
+	 * cell, so a long walk continues with the next plan. An empty list means no move is possible now.
+	 */
+	private List<int[]> planPath() {
+		int sx = (int) Math.floor(game.x()), sy = (int) Math.floor(game.y()), sz = (int) Math.floor(game.z());
+		if (!navStandable(sx, sy, sz)) return List.of();
+		int gx = navTX, gz = navTZ, gy = navTY;
+		if (!navStandable(gx, gy, gz)) {
+			boolean found = false;
+			for (int i = 1; i <= 6 && !found; i++) {
+				if (navStandable(gx, navTY + i, gz)) { gy = navTY + i; found = true; }
+				else if (navStandable(gx, navTY - i, gz)) { gy = navTY - i; found = true; }
+			}
+		}
+		int minX = Math.min(sx, gx) - 48, maxX = Math.max(sx, gx) + 48, minZ = Math.min(sz, gz) - 48, maxZ = Math.max(sz, gz) + 48;
+		int minY = Math.min(sy, gy) - 6, maxY = Math.max(sy, gy) + 5;
+		NavPlan plan = new NavPlan(gx, gy, gz);
+		long startKey = navKey(sx, sy, sz), goalKey = navKey(gx, gy, gz);
+		plan.g.put(startKey, 0.0);
+		plan.coords.put(startKey, new int[]{sx, sy, sz});
+		plan.open.add(new NavNode(sx, sy, sz, 0.0, navHeuristic(sx, sy, sz, gx, gy, gz)));
+		long bestKey = startKey;
+		double bestH = navHeuristic(sx, sy, sz, gx, gy, gz);
+		int expanded = 0;
+		int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+		while (!plan.open.isEmpty() && expanded < 6000) {
+			NavNode n = plan.open.poll();
+			long key = navKey(n.x(), n.y(), n.z());
+			if (n.g() > plan.g.getOrDefault(key, Double.MAX_VALUE) + 1e-9) continue;
+			expanded++;
+			double h = navHeuristic(n.x(), n.y(), n.z(), gx, gy, gz);
+			if (h < bestH) {
+				bestH = h;
+				bestKey = key;
+			}
+			if (key == goalKey) {
+				bestKey = key;
+				break;
+			}
+			for (int[] d : dirs) {
+				int nx = n.x() + d[0], nz = n.z() + d[1];
+				if (nx < minX || nx > maxX || nz < minZ || nz > maxZ) continue;
+				boolean diagonal = d[0] != 0 && d[1] != 0;
+				// Same level, with free side cells for diagonal moves so no corner is cut.
+				if (plan.standable(nx, n.y(), nz) && (!diagonal || (plan.passable(n.x() + d[0], n.y(), n.z()) && plan.passable(n.x() + d[0], n.y() + 1, n.z())
+						&& plan.passable(n.x(), n.y(), n.z() + d[1]) && plan.passable(n.x(), n.y() + 1, n.z() + d[1])))) {
+					plan.relax(nx, n.y(), nz, n.g() + (diagonal ? 1.4142 : 1.0), key);
+				}
+				// Jump up one block: needs head room above the current cell and at the side cells.
+				if (n.y() + 1 <= maxY && plan.passable(n.x(), n.y() + 2, n.z()) && plan.standable(nx, n.y() + 1, nz)
+						&& (!diagonal || (plan.passable(n.x() + d[0], n.y() + 1, n.z()) && plan.passable(n.x() + d[0], n.y() + 2, n.z())
+						&& plan.passable(n.x(), n.y() + 1, n.z() + d[1]) && plan.passable(n.x(), n.y() + 2, n.z() + d[1])))) {
+					plan.relax(nx, n.y() + 1, nz, n.g() + 1.6, key);
+				}
+				if (diagonal) continue;
+				// Walk off a ledge and drop one to three blocks through free cells.
+				if (!plan.passable(nx, n.y(), nz) || !plan.passable(nx, n.y() + 1, nz)) continue;
+				for (int drop = 1; drop <= 3; drop++) {
+					int dy = n.y() - drop;
+					if (dy < minY || !plan.passable(nx, dy, nz)) break;
+					if (plan.standable(nx, dy, nz)) {
+						plan.relax(nx, dy, nz, n.g() + 1.0 + 0.4 * drop, key);
+						break;
+					}
+				}
+			}
+		}
+		if (bestKey == startKey) return List.of();
+		LinkedList<int[]> path = new LinkedList<>();
+		long k = bestKey;
+		while (k != startKey) {
+			int[] c = plan.coords.get(k);
+			if (c == null) break;
+			path.addFirst(new int[]{c[0], c[1], c[2]});
+			Long prev = plan.came.get(k);
+			if (prev == null) break;
+			k = prev;
+		}
+		return path;
+	}
+
+	/** Path finder: follows the planned path by turning the camera yaw toward the next cell and holding the keys. */
+	private void navigator() {
+		if (!on(Module.NAVIGATOR) || !navHasTarget || dead) {
+			navReleaseKeys();
+			if (!on(Module.NAVIGATOR)) navPath.clear();
+			return;
+		}
+		if (game.screenOpen()) {
+			navReleaseKeys();
+			return;
+		}
+		double hx = navTX + 0.5 - game.x(), hz = navTZ + 0.5 - game.z();
+		if (Math.hypot(hx, hz) < 1.2 && Math.abs(game.y() - navTY) < 1.6) {
+			game.message("Path: reached " + navTX + " " + navTY + " " + navTZ, true);
+			Log.info("path: reached target");
+			navHasTarget = false;
+			navPath.clear();
+			navReleaseKeys();
+			toggle(Module.NAVIGATOR);
+			return;
+		}
+		if (ticks >= navPlanAt || navPath.isEmpty()) {
+			navPlanAt = ticks + 20;
+			navPath = planPath();
+			navStuckTicks = 0;
+		}
+		if (navPath.isEmpty()) {
+			navReleaseKeys();
+			if (ticks % 100 == 0) game.message("Path: no route, still trying", true);
+			return;
+		}
+		// Skip reached cells.
+		while (navPath.size() > 1) {
+			int[] n = navPath.get(0);
+			double d = Math.hypot(n[0] + 0.5 - game.x(), n[2] + 0.5 - game.z()) + Math.abs(n[1] - game.y());
+			if (d < 0.6) navPath.remove(0);
+			else break;
+		}
+		int[] next = navPath.get(0);
+		double dx = next[0] + 0.5 - game.x(), dz = next[2] + 0.5 - game.z();
+		boolean away = Math.hypot(dx, dz) > 0.2;
+		if (away) game.setYaw(turnToward(game.yaw(), (float) Math.toDegrees(Math.atan2(-dx, dz)), 35f));
+		boolean jump = away && next[1] > Math.floor(game.y() + 0.01);
+		double moved = Math.hypot(game.x() - navLastX, game.z() - navLastZ);
+		if (away && moved < 0.015 && Math.abs(game.y() - navLastY) < 0.015) {
+			if (game.onGround()) jump = true;
+			if (++navStuckTicks > 30) {
+				navPath.clear();
+				navPlanAt = 0;
+				navStuckTicks = 0;
+				Log.debug("path: replan (stuck)");
+			}
+		} else if (moved > 0.05) {
+			navStuckTicks = 0;
+		}
+		navLastX = game.x();
+		navLastY = game.y();
+		navLastZ = game.z();
+		navKeysHeld = true;
+		hold(Key.FORWARD, away);
+		hold(Key.JUMP, jump && game.onGround());
+		hold(Key.SPRINT, away && game.onGround() && Math.hypot(hx, hz) > 5);
 	}
 
 	private boolean visuals() {

@@ -24,6 +24,11 @@
 		"NoRenderParticlesMixin",
 		"ReconnectMixin",
 		"ShulkerPeekMixin",
-		"WorldRendererMixin"
+		"WorldRendererMixin",
+		"XRayBlockStateMixin",
+		"XRayFaceMixin",
+		"PingSpoofMixin",
+		"MinecraftAccessor",
+		"ElytraPhysicsMixin"
 	]
 }

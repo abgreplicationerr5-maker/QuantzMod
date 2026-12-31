@@ -308,6 +308,7 @@ public final class Hud {
 	}
 
 	private void travel() {
+		if (on(Module.NAVIGATOR)) line(core.navigatorStatus(), GREY);
 		if (on(Module.ETA)) {
 			String saved = core.config.points.get("waypoint");
 			String[] p = saved == null ? new String[0] : saved.split(" ");

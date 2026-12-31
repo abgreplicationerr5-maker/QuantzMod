@@ -1,6 +1,6 @@
 # QuantzMod modules
 
-Total: **206 modules** (112 from the base project + 94 new in v2.0.0). Every module has working logic; there are no placeholder entries.
+Total: **219 modules** (112 from the base project + 107 new in v2.0.0). Every module has working logic; there are no placeholder entries.
 
 New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its current ON/OFF state, or use the search box.
 
@@ -212,7 +212,7 @@ New in v2.0.0 is marked with **NEW**. Hover a card in the menu to see its curren
 - `AVG_SPEED` — Average Speed **NEW**: Shows total distance divided by session time in m/s.
 - `REGION_COORDS` — Region File **NEW**: Shows the region file coordinates (r.X.Z) for your position. Respects Hide Coordinates.
 - `FLIGHT` — Flight **NEW**: Creative-style flight: WASD and yaw at the Flight Speed setting (`flightSpeed`, default 1.0), Jump up, Sneak down, hover otherwise.
-- `ELYTRA_FLY` — Elytra Fly **NEW**: Only works while you are gliding in the air (jump off a ledge or use a firework first); on the ground it does nothing. W/A/S/D or the arrow keys move along the camera yaw (level), Space goes up, Shift goes down and no key held hovers in place; the camera pitch does not steer. The vanilla glide physics is skipped while the module steers (`ElytraPhysicsMixin`), the move is sent by the normal position packet. Strict caps the speed at 1.4 b/t; Relaxed flies at `elytraSpeed` (0.8 to 2.5 b/t, 1.8 default).
+- `ELYTRA_FLY` — Elytra Fly **NEW**: Works in the air and on the ground: on the ground press Space to lift off, or jump off a ledge and use a firework to glide as usual. W/A/S/D or the arrow keys move along the camera yaw (level), Space goes up, Shift goes down and no key held hovers in place; the camera pitch does not steer. While the module steers, the vanilla travel movement (glide and normal air) is skipped (`ElytraPhysicsMixin`), the move is sent by the normal position packet. Strict caps the speed at 1.4 b/t; Relaxed flies at `elytraSpeed` (0.8 to 2.5 b/t, 1.8 default).
 - `NO_FALL` — No Fall **NEW**: Strict: never spoofs the ground in mid-air; when `fallDistance > 2` and the ground is within about 6 blocks it sends the Use Item packet for the water bucket with the downward aim rotation on the player (the packet carries the player rotation, the server raycasts along it), or places a cobweb at the feet cell from the hotbar. Relaxed: ground-sync while falling more than 2.5 blocks.
 - `ANTI_KB` — Anti Knockback **NEW**: Strict never edits the knockback packet (Grim measures the share taken); it presses the movement keys against the impulse (nearest of the eight directions, up to 45 ticks) like a counter-strafe: the TNT bench hit drops from -3.17 to -0.96 blocks. Relaxed: keeps Velocity % of the horizontal server velocity and 100% of the vertical part (0% = packet dropped).
 - `JESUS` — Jesus / Water Walk **NEW**: Lets you walk on water: keeps you at the surface with forward speed. Jump rises; Sneak still sinks and swims normally.
@@ -370,3 +370,25 @@ Fixes and settings:
 - `SETTINGS` has a new **Ping spoof delay** row (0 to 5000 ms, step 250) and the layout fits the extra row on small windows.
 - New mixins on all 7 versions: `XRayBlockStateMixin`, `XRayFaceMixin`, `PingSpoofMixin`, `MinecraftAccessor`, `ElytraPhysicsMixin`.
 - Checked so far: core logic test harness in plain Java (73 checks: Elytra Fly ground/air/hover/WASD/arrows/Space/Shift/pitch/Strict/Relaxed, Packet Fly, Ping Spoof queue and delay, XRay list and reload, Trigger Bot, Auto Firework, path finder commands, A* path with wall step-over and partial path) and `./gradlew build` for all 7 versions. Not yet tested in a running game for this batch.
+
+## Anarchy modules (batch 5)
+
+Elytra Fly now also works on the ground: on the ground it hovers in place, Space lifts off, W/A/S/D or the arrow keys move, Shift goes down. The `ElytraPhysicsMixin` skips both the glide branch (`travelFallFlying` / 1.21.11 `travelGliding`) and the normal air branch (`travelInAir` / 1.21.11 `travelMidAir`) while the module steers, so the same keys work with or without the elytra open.
+
+New modules (13), picked from the common anarchy client sets (Nuker, Auto City, Burrow, Blocker, Auto Web, Bed Aura, No Slow, Fast Break, Anti Trap, Liquid Filler, Auto Bow Release, Anti Void, Chest Aura):
+
+- **Nuker** (`NUKER`, AUTO): mines every breakable block in a 5 block cube around you, nearest first, through the normal vanilla destroy loop (held tool and block hardness decide the time). Skips the two body cells, fluids, bedrock, barriers, command blocks, portals and other unbreakable blocks. Turns the destroy loop off when the module is off.
+- **Auto City** (`AUTO_CITY`, AUTO): mines the feet-level and head-level blocks (4 sides each) around the nearest non-friend player within 6 blocks, to dig them out of their hole. Same unbreakable filter.
+- **Fast Break** (`FAST_BREAK`, AUTO): while the attack key is held, keeps the destroy loop on the block under the crosshair every tick (no start delay between blocks).
+- **Anti Trap** (`ANTI_TRAP`, AUTO): when boxed in (block above the head and at least two head-level sides solid, or three head-level sides), mines the block above the head first, then the head-level side blocks, to open an escape.
+- **Burrow** (`BURROW`, AUTO): while standing on the ground in an air feet cell, places obsidian (or crying obsidian, ender chest, netherrack from the hotbar) into your own feet cell against the floor below, and restores the hotbar slot.
+- **Blocker** (`BLOCKER`, AUTO): places obsidian (same list) in the feet cell, then the head cell, of the nearest non-friend player in block reach, to block movement and crystal or anchor placement.
+- **Auto Web** (`AUTO_WEB`, AUTO): places a cobweb from the hotbar into the feet cell of the nearest non-friend player in block reach when that cell is air.
+- **Bed Aura** (`BED_AURA`, AUTO): in the Nether and the End only (where beds explode): places a bed from the hotbar in a free cell beside the nearest non-friend player within 5 blocks, then uses the bed on the next tick to detonate it. Waits 25 ticks before the next bed.
+- **Liquid Filler** (`LIQUID_FILLER`, AUTO): places a solid block from the hotbar (fill blocks first, then any hotbar block item) into water or lava cells within 3 blocks, one every 5 ticks.
+- **Auto Bow Release** (`AUTO_BOW_RELEASE`, TRAVEL): releases a bow after 20 ticks of drawing, or a charged crossbow after 25 ticks, so the arrow or bolt goes at full charge.
+- **No Slow** (`NO_SLOW`, TRAVEL): while eating, drinking, blocking with a shield or drawing a bow, movement input is not slowed (`NoSlowMixin` on `LocalPlayer.itemUseSpeedMultiplier` 26.x / `ClientPlayerEntity.getActiveItemSpeedMultiplier` 1.21.11).
+- **Anti Void** (`ANTI_VOID`, TRAVEL): remembers your last on-ground position and teleports you back there when you fall under y = -62 (once every 20 ticks, with an action bar message).
+- **Chest Aura** (`CHEST_AURA`, AUTO): uses the nearest chest, trapped chest, ender chest, barrel or shulker box in block reach to open it (one try every 10 ticks); pair it with Chest Stealer.
+
+New hooks on all 7 versions: `Game.breakBlock` (one step of the vanilla destroy loop + hand swing), `Game.stopBreaking`, `Game.useTicks`, `Game.releaseUse`. New mixin: `NoSlowMixin`; `ElytraPhysicsMixin` extended. Mixin targets and field names were checked with `javap` on every version. Checked so far: core harness (99 checks, now including on-ground Elytra Fly, Auto City, Nuker, Fast Break, Anti Trap, Burrow, Blocker, Auto Web, Bed Aura, Liquid Filler, Auto Bow Release, Chest Aura, Anti Void) and `./gradlew build` for all 7 versions. Not yet tested in a running game.

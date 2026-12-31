@@ -2,11 +2,44 @@
 
 QuantzMod is a client-side Fabric utility mod for anarchy servers and singleplayer worlds.
 This version keeps the supplied QuantzMod base layout and improves it with a new menu,
-**94 new working modules**, per-module keybinds and a Coordinates quick toggle. Total:
-**206 modules** (112 from the base + 94 new). No placeholder modules. The full list is in
+**107 new working modules**, per-module keybinds and a Coordinates quick toggle. Total:
+**219 modules** (112 from the base + 107 new). No placeholder modules. The full list is in
 [MODULES.md](MODULES.md).
 
 ## Latest update (current build)
+
+### Anarchy modules (batch 5): Elytra Fly on the ground + 13 anarchy modules
+
+**Elytra Fly** now also works on the ground. On the ground it hovers in place, Space lifts
+off, W/A/S/D or the arrow keys move along the camera yaw, Shift goes down; in the air the
+same keys work with or without the elytra open. While the module steers, `ElytraPhysicsMixin`
+skips the glide branch (`travelFallFlying` / 1.21.11 `travelGliding`) and the normal air
+branch (`travelInAir` / 1.21.11 `travelMidAir`), so the vanilla physics no longer pulls or
+slows the player and the camera pitch does not steer. Strict caps the speed at 1.4 b/t,
+Relaxed uses `elytraSpeed` (1.8 b/t default, up to 2.5 b/t).
+
+**13 new anarchy modules** (common anarchy client set): `NUKER` (mines every breakable block
+in a 5 block cube around you, nearest first, through the vanilla destroy loop), `AUTO_CITY`
+(mines the feet and head level blocks around the nearest enemy), `FAST_BREAK` (keeps the
+destroy loop on the crosshair block while attack is held), `ANTI_TRAP` (mines the block
+above your head, then the head-level sides, when boxed in), `BURROW` (places obsidian in
+your own feet cell), `BLOCKER` (places obsidian in the enemy's feet and head cells),
+`AUTO_WEB` (places a cobweb at the enemy's feet), `BED_AURA` (Nether/End: places a bed
+beside the enemy and uses it on the next tick), `LIQUID_FILLER` (fills nearby water and
+lava cells with solid blocks), `AUTO_BOW_RELEASE` (releases a bow at 20 ticks, a crossbow at
+25 ticks), `NO_SLOW` (no item-use movement slowdown, `NoSlowMixin`), `ANTI_VOID` (teleports
+back to the last ground position under y = -62) and `CHEST_AURA` (opens the nearest chest,
+barrel or shulker box in reach).
+
+New `Game` hooks on all 7 versions: `breakBlock`, `stopBreaking`, `useTicks`, `releaseUse`.
+Mixin targets were checked with `javap` on every version.
+
+**What was checked for batch 5:** the plain-Java harness now runs 99 checks and all pass
+(including on-ground Elytra Fly hover, arrow-key move and Space lift-off, Auto City, Nuker
+with the stop call and the bedrock filter, Fast Break, Anti Trap, Burrow, Blocker, Auto Web,
+Bed Aura place and use in the Nether plus no action in the Overworld, Liquid Filler, Auto Bow
+Release for bow and crossbow, Chest Aura and Anti Void). `./gradlew build` passed for all 7
+versions. The batch was **not** run in a live game yet; test it on your server first.
 
 ### Movement and utility update (batch 4): 14 new modules and a fixed Elytra Fly
 

@@ -29,6 +29,7 @@
 		"XRayFaceMixin",
 		"PingSpoofMixin",
 		"MinecraftAccessor",
+		"NoSlowMixin",
 		"ElytraPhysicsMixin"
 	]
 }

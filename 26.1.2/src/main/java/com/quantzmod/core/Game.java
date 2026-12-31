@@ -122,4 +122,13 @@ public interface Game {
 	default int stealFromContainer(int max) { return -1; }
 	/** True while the local player is using an item (eating, drawing a bow, blocking). */
 	default boolean usingItem() { return false; }
+	// ---------------------------------------------------------------- batch 5 hooks (anarchy modules)
+	/** One step of the vanilla block destroy loop on x y z, with a hand swing. False when no block is there. */
+	default boolean breakBlock(int x, int y, int z) { return false; }
+	/** Stops the running block destroy loop (Nuker / Auto City / Fast Break / Anti Trap turned off). */
+	default void stopBreaking() {}
+	/** Ticks the local player has been using the current item (bow draw, crossbow charge, eating). */
+	default int useTicks() { return 0; }
+	/** Releases the item in use (shoots a drawn bow or charged crossbow). */
+	default void releaseUse() {}
 }

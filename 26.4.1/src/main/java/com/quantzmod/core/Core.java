@@ -54,6 +54,17 @@ public final class Core {
 	private static final int[][] SELF_TRAP_CELLS = {{1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}, {0, 2, 0}};
 	/** Blocks the trap and fill modules may place, best first. */
 	private static final String[] FILL_BLOCKS = {"minecraft:obsidian", "minecraft:crying_obsidian", "minecraft:ender_chest", "minecraft:netherrack"};
+	/** Blocks a Nuker, Auto City or Anti Trap must never try to break. */
+	private static final Set<String> UNBREAKABLE = Set.of("minecraft:bedrock", "minecraft:barrier", "minecraft:command_block",
+			"minecraft:chain_command_block", "minecraft:repeating_command_block", "minecraft:end_portal_frame", "minecraft:end_portal",
+			"minecraft:end_gateway", "minecraft:jigsaw", "minecraft:structure_block", "minecraft:reinforced_deepslate", "minecraft:light",
+			"minecraft:moving_piston", "minecraft:nether_portal", "minecraft:bubble_column");
+	/** Nuker: blocks around the player that are mined, as a cube radius. */
+	private static final int NUKE_RANGE = 5;
+	/** Auto City cells around the target (feet sides, then head sides). */
+	private static final int[][] CITY_CELLS = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {1, 1, 0}, {-1, 1, 0}, {0, 1, 1}, {0, 1, -1}};
+	/** Blocker cells: the target's feet cell, then the head cell. */
+	private static final int[][] BLOCKER_CELLS = {{0, 0, 0}, {0, 1, 0}};
 
 	public final Game game;
 	public final Config config;
@@ -201,6 +212,11 @@ public final class Core {
 	private double navLastX, navLastY, navLastZ;
 	/** Chest Stealer, Auto Firework and Hole Filler timers. */
 	private int chestStealAt, fireworkNext, fireworkReturnSlot = -1, holeFillAt;
+	/** Batch 5 (anarchy modules): break state, Burrow / Bed Aura / Liquid Filler / Chest Aura timers, Anti Void save point. */
+	private boolean breakingUsed, breakingActive;
+	private int burrowAt, bedAt, bedPhase, bedX, bedY, bedZ, liquidAt, chestAuraAt, voidAt;
+	private double groundX, groundY, groundZ;
+	private boolean hasGround;
 
 	public Core(Game game, Path configFile) {
 		this.game = game;
@@ -439,6 +455,23 @@ public final class Core {
 		safe("auto_firework", () -> { autoFirework(); return true; });
 		safe("trigger_bot", this::triggerBot);
 		safe("chest_stealer", () -> { chestStealer(); return true; });
+		breakingUsed = false;
+		safe("nuker", this::nuker);
+		safe("auto_city", this::autoCity);
+		safe("fast_break", this::fastBreak);
+		safe("anti_trap", this::antiTrap);
+		safe("burrow", this::burrow);
+		safe("blocker", this::blocker);
+		safe("auto_web", this::autoWeb);
+		safe("bed_aura", this::bedAura);
+		safe("liquid_filler", this::liquidFiller);
+		safe("auto_bow_release", this::autoBowRelease);
+		safe("anti_void", this::antiVoid);
+		safe("chest_aura", this::chestAura);
+		if (!breakingUsed && breakingActive) {
+			breakingActive = false;
+			game.stopBreaking();
+		}
 		safe("xray", () -> {
 			if (xrayApplied != on(Module.XRAY)) {
 				xrayApplied = on(Module.XRAY);
@@ -508,6 +541,10 @@ public final class Core {
 		fireworkReturnSlot = -1;
 		chestStealAt = 0;
 		holeFillAt = 0;
+		burrowAt = bedAt = liquidAt = chestAuraAt = voidAt = 0;
+		bedPhase = 0;
+		breakingUsed = breakingActive = false;
+		hasGround = false;
 		gravityHeld = false;
 		lastHealth = -1;
 		travelled = topSpeed = fall = 0;
@@ -1180,16 +1217,16 @@ public final class Core {
 	}
 
 	/**
-	 * Elytra flight control. It only works while the elytra is open in the air: first jump off a ledge and open it,
-	 * or boost with fireworks. On the ground nothing happens. W/A/S/D or the arrow keys move along the camera yaw
+	 * Elytra / flight control. It works anywhere, in the air and on the ground: on the ground press Space to lift off
+	 * (or jump and use a firework first to glide as usual). W/A/S/D or the arrow keys move along the camera yaw
 	 * (level, not where the camera looks up or down), Space goes up, Shift goes down and no key held hovers in
-	 * place. The glide physics is replaced while this module steers (ElytraPhysicsMixin), so the player stops
-	 * exactly when no key is held. Strict caps the speed at 1.4 blocks per tick and sends no extra packets;
-	 * Relaxed flies up to 2.5 blocks per tick with zero gravity.
+	 * place. While this module steers, the vanilla travel movement is skipped by ElytraPhysicsMixin (glide, air and
+	 * ground), so the player stops exactly when no key is held and the camera pitch does not steer. Strict caps the
+	 * speed at 1.4 blocks per tick; Relaxed flies at elytraSpeed (1.8 default, up to 2.5) with zero gravity.
 	 * Returns true when the gravity override (noGravity) must stay on.
 	 */
 	private boolean elytraFly() {
-		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen() || !game.fallFlying() || game.onGround()) return false;
+		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen() || swimming) return false;
 		double forward = (keyForward() ? 1 : 0) - (keyBack() ? 1 : 0);
 		double strafe = (keyRight() ? 1 : 0) - (keyLeft() ? 1 : 0);
 		double speed = elytraSpeed();
@@ -1403,7 +1440,13 @@ public final class Core {
 	 * Aims the server at the clicked face, uses the item, swings the hand, and restores the look.
 	 */
 	private boolean placeAgainst(int tx, int ty, int tz, boolean offhand) {
-		if (!replaceable(game.blockAt(tx, ty, tz))) return false;
+		return placeAt(tx, ty, tz, offhand, false);
+	}
+
+	/** Like placeAgainst, but with fluid == true a water or lava cell is also a valid target (Liquid Filler). */
+	private boolean placeAt(int tx, int ty, int tz, boolean offhand, boolean fluid) {
+		String cur = game.blockAt(tx, ty, tz);
+		if (!replaceable(cur) && !(fluid && isFluid(cur))) return false;
 		double reach = Math.max(1.0, game.blockRange()) - 0.05;
 		double ex = game.x(), ey = game.y() + game.eyeHeight(), ez = game.z();
 		Face[] faces = {Face.UP, Face.NORTH, Face.SOUTH, Face.WEST, Face.EAST, Face.DOWN};
@@ -2550,6 +2593,285 @@ public final class Core {
 		hold(Key.FORWARD, away);
 		hold(Key.JUMP, jump && game.onGround());
 		hold(Key.SPRINT, away && game.onGround() && Math.hypot(hx, hz) > 5);
+	}
+
+	// ---------------------------------------------------------------- batch 5: anarchy modules
+
+	/** True for a block these modules may mine: not air, not a fluid, not unbreakable. */
+	private static boolean breakableId(String id) {
+		return !id.isEmpty() && !id.equals("minecraft:air") && !id.equals("minecraft:cave_air") && !id.equals("minecraft:void_air")
+				&& !isFluid(id) && !UNBREAKABLE.contains(id);
+	}
+
+	/** One mining step on a block through the vanilla destroy loop (tool, speed and packets stay vanilla). */
+	private boolean mineBlock(int x, int y, int z) {
+		if (!breakableId(game.blockAt(x, y, z))) return false;
+		if (!game.breakBlock(x, y, z)) return false;
+		breakingUsed = true;
+		breakingActive = true;
+		return true;
+	}
+
+	/** Nearest non-friend player within range blocks, or null. */
+	private Ent nearestPlayer(double range) {
+		Ent best = null;
+		double bestD = range * range;
+		for (Ent e : game.entities()) {
+			if (e.kind() != Kind.PLAYER || isFriend(e.name()) || isFriend(e.uuid()) || !game.alive(e.id())) continue;
+			double dx = e.x() - game.x(), dy = e.y() - game.y(), dz = e.z() - game.z();
+			double d = dx * dx + dy * dy + dz * dz;
+			if (d <= bestD) {
+				bestD = d;
+				best = e;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * Nuker: mines every breakable block in a 5 block cube around the player, nearest first, skipping the two
+	 * cells of the own body and fluids. Blocks are mined one after another through the vanilla destroy loop, so
+	 * hard blocks take their normal time and the held tool decides the speed.
+	 */
+	private boolean nuker() {
+		if (!on(Module.NUKER) || dead || game.screenOpen() || eating || throwingXp) return false;
+		int px = (int) Math.floor(game.x()), py = (int) Math.floor(game.y()), pz = (int) Math.floor(game.z());
+		int bx = 0, by = 0, bz = 0;
+		double bestD = Double.MAX_VALUE;
+		for (int dx = -NUKE_RANGE; dx <= NUKE_RANGE; dx++) {
+			for (int dy = -NUKE_RANGE; dy <= NUKE_RANGE; dy++) {
+				for (int dz = -NUKE_RANGE; dz <= NUKE_RANGE; dz++) {
+					int d2 = dx * dx + dy * dy + dz * dz;
+					if (d2 > NUKE_RANGE * NUKE_RANGE) continue;
+					int x = px + dx, y = py + dy, z = pz + dz;
+					if (x == px && z == pz && (y == py || y == py + 1)) continue; // own body cells
+					if (d2 >= bestD) continue;
+					if (!breakableId(game.blockAt(x, y, z))) continue;
+					bestD = d2;
+					bx = x; by = y; bz = z;
+				}
+			}
+		}
+		return bestD < Double.MAX_VALUE && mineBlock(bx, by, bz);
+	}
+
+	/** Auto City: mines the feet-level and head-level blocks around the nearest non-friend player within 6 blocks. */
+	private boolean autoCity() {
+		if (!on(Module.AUTO_CITY) || dead || game.screenOpen() || eating || throwingXp) return false;
+		Ent target = nearestPlayer(6.0);
+		if (target == null) return false;
+		int tx = (int) Math.floor(target.x()), ty = (int) Math.floor(target.y()), tz = (int) Math.floor(target.z());
+		for (int[] o : CITY_CELLS) if (mineBlock(tx + o[0], ty + o[1], tz + o[2])) return true;
+		return false;
+	}
+
+	/** Fast Break: keeps the vanilla destroy loop on the block under the crosshair while the attack key is held. */
+	private boolean fastBreak() {
+		if (!on(Module.FAST_BREAK) || dead || game.screenOpen() || !game.isDown(Key.ATTACK)) return false;
+		int[] t = game.targetBlock();
+		return t != null && mineBlock(t[0], t[1], t[2]);
+	}
+
+	/** Anti Trap: when boxed in (top and at least two head sides solid, or three head sides), mines the top then the sides. */
+	private boolean antiTrap() {
+		if (!on(Module.ANTI_TRAP) || dead || game.screenOpen() || eating || throwingXp) return false;
+		int bx = (int) Math.floor(game.x()), by = (int) Math.floor(game.y()), bz = (int) Math.floor(game.z());
+		int solidSides = 0;
+		for (int[] d : SIDES) if (solidNeighbor(bx + d[0], by + 1, bz + d[1])) solidSides++;
+		boolean top = solidNeighbor(bx, by + 2, bz);
+		if (!(top && solidSides >= 2) && solidSides < 3) return false;
+		if (top && mineBlock(bx, by + 2, bz)) return true;
+		for (int[] d : SIDES) if (mineBlock(bx + d[0], by + 1, bz + d[1])) return true;
+		return false;
+	}
+
+	/** Burrow: places obsidian (or the next fill block) inside the own feet cell while standing on the ground. */
+	private boolean burrow() {
+		if (!on(Module.BURROW) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (!game.onGround() || ticks < burrowAt || placedThisTick >= placementBudget()) return false;
+		int bx = (int) Math.floor(game.x()), by = (int) Math.floor(game.y()), bz = (int) Math.floor(game.z());
+		if (!game.blockAt(bx, by, bz).equals("minecraft:air")) return false;
+		int slot = fillSlot();
+		if (slot < 0) return false;
+		int old = game.selectedSlot();
+		if (slot != old) game.selectSlot(slot);
+		boolean placed = placeAgainst(bx, by, bz, false);
+		if (slot != old) game.selectSlot(old);
+		if (placed) {
+			burrowAt = ticks + 10;
+			Log.debug("burrow: block at " + bx + " " + by + " " + bz);
+		}
+		return placed;
+	}
+
+	/** Blocker: places a fill block in the feet cell and then the head cell of the nearest non-friend player. */
+	private boolean blocker() {
+		if (!on(Module.BLOCKER) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (placedThisTick >= placementBudget()) return false;
+		Ent target = nearestPlayer(Math.max(2.0, game.blockRange()) + 1.0);
+		if (target == null) return false;
+		int slot = fillSlot();
+		if (slot < 0) return false;
+		int old = game.selectedSlot();
+		if (slot != old) game.selectSlot(slot);
+		int tx = (int) Math.floor(target.x()), ty = (int) Math.floor(target.y()), tz = (int) Math.floor(target.z());
+		boolean placed = false;
+		for (int[] o : BLOCKER_CELLS) {
+			if (placedThisTick >= placementBudget()) break;
+			if (placeAgainst(tx + o[0], ty + o[1], tz + o[2], false)) {
+				placed = true;
+				Log.debug("blocker: block at " + (tx + o[0]) + " " + (ty + o[1]) + " " + (tz + o[2]));
+				break;
+			}
+		}
+		if (slot != old) game.selectSlot(old);
+		return placed;
+	}
+
+	/** Auto Web: places a cobweb from the hotbar in the feet cell of the nearest non-friend player in reach. */
+	private boolean autoWeb() {
+		if (!on(Module.AUTO_WEB) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (placedThisTick >= placementBudget()) return false;
+		int web = hotbarSlot("minecraft:cobweb");
+		if (web < 0) return false;
+		Ent target = nearestPlayer(Math.max(2.0, game.blockRange()) + 0.5);
+		if (target == null) return false;
+		int tx = (int) Math.floor(target.x()), ty = (int) Math.floor(target.y()), tz = (int) Math.floor(target.z());
+		if (!game.blockAt(tx, ty, tz).equals("minecraft:air")) return false;
+		int old = game.selectedSlot();
+		if (web != old) game.selectSlot(web);
+		boolean placed = placeAgainst(tx, ty, tz, false);
+		if (web != old) game.selectSlot(old);
+		if (placed) Log.debug("auto web: cobweb at " + tx + " " + ty + " " + tz);
+		return placed;
+	}
+
+	/**
+	 * Bed Aura (Nether and End only, where beds explode): places a bed from the hotbar beside the nearest non-friend
+	 * player within 5 blocks, then uses the bed on the next tick to detonate it. The old hotbar slot comes back.
+	 */
+	private boolean bedAura() {
+		String dim = game.dimension();
+		if (!on(Module.BED_AURA) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (!dim.contains("nether") && !dim.contains("end")) return false;
+		if (bedPhase == 1) {
+			bedPhase = 0;
+			game.useOn(bedX, bedY, bedZ, Face.UP, false);
+			game.swingHand(false);
+			Log.debug("bed aura: used bed at " + bedX + " " + bedY + " " + bedZ);
+			return true;
+		}
+		if (ticks < bedAt) return false;
+		Ent target = nearestPlayer(5.0);
+		if (target == null) return false;
+		int bed = -1;
+		for (int i = 0; i < 9; i++) if (game.item(i).id().endsWith("_bed")) { bed = i; break; }
+		if (bed < 0) return false;
+		int tx = (int) Math.floor(target.x()), ty = (int) Math.floor(target.y()), tz = (int) Math.floor(target.z());
+		int px = (int) Math.floor(game.x()), py = (int) Math.floor(game.y()), pz = (int) Math.floor(game.z());
+		for (int[] d : SIDES) {
+			int cx = tx + d[0], cy = ty, cz = tz + d[1];
+			if (cx == px && cz == pz && (cy == py || cy == py + 1)) continue; // not inside own body
+			if (!replaceable(game.blockAt(cx, cy, cz)) || !replaceable(game.blockAt(cx, cy + 1, cz))) continue;
+			if (!solidNeighbor(cx, cy - 1, cz)) continue;
+			int old = game.selectedSlot();
+			if (bed != old) game.selectSlot(bed);
+			boolean placed = placeAgainst(cx, cy, cz, false);
+			if (bed != old) game.selectSlot(old);
+			if (placed) {
+				bedX = cx; bedY = cy; bedZ = cz;
+				bedPhase = 1;
+				bedAt = ticks + 25;
+				Log.debug("bed aura: placed bed at " + cx + " " + cy + " " + cz);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Liquid Filler: places a solid block from the hotbar into water or lava cells within 3 blocks. */
+	private boolean liquidFiller() {
+		if (!on(Module.LIQUID_FILLER) || dead || game.screenOpen() || eating || throwingXp || swappedThisTick) return false;
+		if (placedThisTick >= placementBudget() || ticks < liquidAt) return false;
+		int slot = fillSlot();
+		if (slot < 0) for (int i = 0; i < 9; i++) if (game.blockItem(i)) { slot = i; break; }
+		if (slot < 0) return false;
+		int px = (int) Math.floor(game.x()), py = (int) Math.floor(game.y()), pz = (int) Math.floor(game.z());
+		int old = game.selectedSlot();
+		if (slot != old) game.selectSlot(slot);
+		boolean placed = false;
+		for (int r = 1; r <= 3 && !placed; r++) {
+			for (int dx = -r; dx <= r && !placed; dx++) {
+				for (int dy = -r; dy <= r && !placed; dy++) {
+					for (int dz = -r; dz <= r && !placed; dz++) {
+						if (Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) != r) continue;
+						int x = px + dx, y = py + dy, z = pz + dz;
+						if (!isFluid(game.blockAt(x, y, z))) continue;
+						if (placeAt(x, y, z, false, true)) {
+							placed = true;
+							Log.debug("liquid filler: block at " + x + " " + y + " " + z);
+						}
+					}
+				}
+			}
+		}
+		if (slot != old) game.selectSlot(old);
+		liquidAt = ticks + 5;
+		return placed;
+	}
+
+	/** Auto Bow Release: lets the arrow or crossbow bolt go as soon as the bow is fully drawn (20 ticks bow, 25 crossbow). */
+	private boolean autoBowRelease() {
+		if (!on(Module.AUTO_BOW_RELEASE) || dead || game.screenOpen() || !game.usingItem()) return false;
+		String id = game.item(game.selectedSlot()).id();
+		int need = id.equals("minecraft:bow") ? 20 : id.equals("minecraft:crossbow") ? 25 : -1;
+		if (need < 0 || game.useTicks() < need) return false;
+		game.releaseUse();
+		Log.debug("auto bow release: " + id + " after " + game.useTicks() + " ticks");
+		return true;
+	}
+
+	/** Anti Void: remembers the last ground position and teleports back there when falling under y = -62. */
+	private boolean antiVoid() {
+		if (game.onGround()) {
+			groundX = game.x(); groundY = game.y(); groundZ = game.z();
+			hasGround = true;
+		}
+		if (!on(Module.ANTI_VOID) || dead || game.screenOpen() || game.onGround() || !hasGround) return false;
+		if (game.y() > -62 || ticks < voidAt) return false;
+		voidAt = ticks + 20;
+		game.teleportLocal(groundX, groundY, groundZ);
+		game.setVelocity(0, 0, 0);
+		game.message("Anti Void: back to last ground", true);
+		Log.debug("anti void: back to " + groundX + ", " + groundY + ", " + groundZ);
+		return true;
+	}
+
+	/** Chest Aura: uses the nearest chest, trapped chest, ender chest, barrel or shulker box in block reach to open it. */
+	private boolean chestAura() {
+		if (!on(Module.CHEST_AURA) || dead || game.screenOpen() || eating || throwingXp || ticks < chestAuraAt) return false;
+		chestAuraAt = ticks + 10;
+		double reach = Math.max(1.0, game.blockRange()) - 0.2;
+		double ex = game.x(), ey = game.y() + game.eyeHeight(), ez = game.z();
+		Block best = null;
+		double bestD = reach * reach;
+		for (Block b : game.blockEntities(1)) {
+			String id = b.id();
+			boolean container = id.equals("minecraft:chest") || id.equals("minecraft:trapped_chest") || id.equals("minecraft:ender_chest")
+					|| id.equals("minecraft:barrel") || id.endsWith("shulker_box");
+			if (!container) continue;
+			double dx = b.x() + 0.5 - ex, dy = b.y() + 0.5 - ey, dz = b.z() + 0.5 - ez;
+			double d = dx * dx + dy * dy + dz * dz;
+			if (d <= bestD) {
+				bestD = d;
+				best = b;
+			}
+		}
+		if (best == null) return false;
+		game.useOn(best.x(), best.y(), best.z(), Face.UP, false);
+		game.swingHand(false);
+		Log.debug("chest aura: open " + best.id() + " at " + best.x() + " " + best.y() + " " + best.z());
+		return true;
 	}
 
 	private boolean visuals() {

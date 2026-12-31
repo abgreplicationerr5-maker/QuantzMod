@@ -452,4 +452,25 @@ public class MojGame implements Game {
 		}
 		return moved;
 	}
+
+	// ---------------------------------------------------------------- batch 5 hooks
+
+	public boolean breakBlock(int x, int y, int z) {
+		if (mc.level == null || mc.gameMode == null || mc.player == null) return false;
+		net.minecraft.core.BlockPos pos = new net.minecraft.core.BlockPos(x, y, z);
+		if (mc.level.getBlockState(pos).isAir()) return false;
+		mc.gameMode.continueDestroyBlock(pos, net.minecraft.core.Direction.UP);
+		mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+		return true;
+	}
+
+	public void stopBreaking() {
+		if (mc.gameMode != null && mc.gameMode.isDestroying()) mc.gameMode.stopDestroyBlock();
+	}
+
+	public int useTicks() { return me().getTicksUsingItem(); }
+
+	public void releaseUse() {
+		if (mc.gameMode != null) mc.gameMode.releaseUsingItem(me());
+	}
 }

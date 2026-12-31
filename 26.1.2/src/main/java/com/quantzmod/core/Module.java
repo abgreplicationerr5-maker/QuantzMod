@@ -112,7 +112,11 @@ public enum Module {
 	PACKET_FLY(Tab.TRAVEL,"Packet Fly"), AUTO_FIREWORK(Tab.TRAVEL,"Auto Firework"), NAVIGATOR(Tab.TRAVEL,"Path Finder (!goto)"),
 	AUTO_TRAP(Tab.AUTO,"Auto Trap"), SELF_TRAP(Tab.AUTO,"Self Trap"), HOLE_FILLER(Tab.AUTO,"Hole Filler"),
 	FAST_PLACE(Tab.AUTO,"Fast Place"), CHEST_STEALER(Tab.AUTO,"Chest Stealer"), TRIGGER_BOT(Tab.AUTO,"Trigger Bot"),
-	PING_SPOOF(Tab.AUTO,"Ping Spoof");
+	PING_SPOOF(Tab.AUTO,"Ping Spoof"),
+	NUKER(Tab.AUTO,"Nuker"), AUTO_CITY(Tab.AUTO,"Auto City"), FAST_BREAK(Tab.AUTO,"Fast Break"), ANTI_TRAP(Tab.AUTO,"Anti Trap"),
+	BURROW(Tab.AUTO,"Burrow"), BLOCKER(Tab.AUTO,"Blocker"), AUTO_WEB(Tab.AUTO,"Auto Web"), BED_AURA(Tab.AUTO,"Bed Aura"),
+	LIQUID_FILLER(Tab.AUTO,"Liquid Filler"), CHEST_AURA(Tab.AUTO,"Chest Aura"),
+	AUTO_BOW_RELEASE(Tab.TRAVEL,"Auto Bow Release"), NO_SLOW(Tab.TRAVEL,"No Slow"), ANTI_VOID(Tab.TRAVEL,"Anti Void");
 
 	public enum Tab { VISUAL, HUD, ITEMS, WORLD, ALERTS, AUTO, TRAVEL }
 	public final Tab tab;

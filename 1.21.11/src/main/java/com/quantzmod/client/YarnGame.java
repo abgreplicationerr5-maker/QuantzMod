@@ -340,4 +340,21 @@ public class YarnGame implements Game {
 		}
 		return moved;
 	}
+
+	// ---------------------------------------------------------------- batch 5 hooks
+
+	public boolean breakBlock(int x, int y, int z) {
+		if (mc.world == null || mc.interactionManager == null || mc.player == null) return false;
+		net.minecraft.util.math.BlockPos pos = new net.minecraft.util.math.BlockPos(x, y, z);
+		if (mc.world.getBlockState(pos).isAir()) return false;
+		mc.interactionManager.updateBlockBreakingProgress(pos, net.minecraft.util.math.Direction.UP);
+		mc.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+		return true;
+	}
+
+	public void stopBreaking() { if (mc.interactionManager != null) mc.interactionManager.cancelBlockBreaking(); }
+
+	public int useTicks() { return me().getItemUseTime(); }
+
+	public void releaseUse() { if (mc.interactionManager != null) mc.interactionManager.stopUsingItem(me()); }
 }

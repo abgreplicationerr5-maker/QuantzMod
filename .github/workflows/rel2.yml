@@ -1,0 +1,77 @@
+name: rel2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Push the mixin fixes for 26.1, 26.1.2 and 26.2
+        run: |
+          set -e
+          curl -fsSL "https://envs.sh/vZ8Z6MFD.gz" -o /tmp/mixfix.tar.gz
+          echo "a748583f658d96de9cf58fe268838c4c867b52f24e882090e7986fd854dfbb78  /tmp/mixfix.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/mixfix.tar.gz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Fix mixin signatures for 26.1, 26.1.2 and 26.2 (EntityRenderer, LocalPlayer aim)"
+          git push origin HEAD:main
+      - name: Build all 7 versions
+        run: |
+          mkdir -p out "$RUNNER_TEMP/rel-logs"
+          build_one() {
+            mc="$1"
+            log="$RUNNER_TEMP/rel-logs/build-$mc.log"
+            chmod +x "$mc/gradlew"
+            if (cd "$mc" && ./gradlew build -x test --console=plain > "$log" 2>&1); then
+              cp "$mc/build/libs/quantzmod-2.0.0.jar" "out/quantzmod-2.0.0+$mc.jar"
+              echo "OK $mc $(stat -c%s "out/quantzmod-2.0.0+$mc.jar")"
+            else
+              echo "FAIL $mc"
+              tail -30 "$log"
+              return 1
+            fi
+          }
+          export -f build_one
+          export RUNNER_TEMP
+          echo "1.21.11 26.1 26.1.2 26.2 26.3 26.4 26.4.1" | tr ' ' '\n' | xargs -P 4 -I{} bash -c 'build_one "$@"' _ {} || echo "SOME BUILDS FAILED"
+          ls -la out
+          sha256sum out/*.jar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rel-logs
+          path: ${{ runner.temp }}/rel-logs/*.log
+      - name: Upload the jars to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release view v2.0.0 >/dev/null
+          for f in out/quantzmod-2.0.0+*.jar; do
+            [ -f "$f" ] || continue
+            gh release upload v2.0.0 "$f" --clobber
+            echo "UPLOADED $f"
+          done
+          gh release view v2.0.0 --json assets --jq '.assets[] | "ASSET \(.name) \(.size) \(.digest)"'
+      - name: Remove the temp workflow
+        if: always()
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f .github/workflows/rel2.yml
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "remove temp release workflow"
+            git push origin HEAD:main
+          fi

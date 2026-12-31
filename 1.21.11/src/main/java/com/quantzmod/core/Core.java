@@ -165,6 +165,7 @@ public final class Core {
 	private int xpReturnSlot = -1, surroundX, surroundY, surroundZ, surroundReturnSlot;
 	/** Elytra flight recovery: true while we should be gliding, the tick when the next restart packet may go out, and ticks missed. */
 	private boolean elytraWantsFly;
+	private boolean jumpTap;
 	private int elytraRestartAt, elytraMissed;
 	/** Criticals hop for servers with one position packet per tick (26.3+): 0 idle, 1 up, 2 down, 3 return. */
 	private int critHopPhase, critHopTarget = -1, critHopTicks;
@@ -426,6 +427,7 @@ public final class Core {
 		if (game.inWorld() && Math.abs(game.stepHeight() - 0.6f) > 1e-4f) game.setStepHeight(0.6f);
 		autoToolSlot = -1;
 		placedThisTick = 0;
+		kbTicks = 0;
 		crystalAttackAt = crystalPlaceAt = 0;
 		xpNextUse = 0;
 		critHopPhase = 0;
@@ -447,6 +449,7 @@ public final class Core {
 		elytraWantsFly = false;
 		elytraMissed = 0;
 		elytraRestartAt = 0;
+		jumpTap = false;
 		xpReturnSlot = -1;
 		gravityHeld = false;
 		lastHealth = -1;
@@ -1129,6 +1132,11 @@ public final class Core {
 	 * Returns true when the gravity override (noGravity) must stay on.
 	 */
 	private boolean elytraFly() {
+		if (jumpTap) {
+			// Release the restart tap after one tick so the next tick reports "jump not held" again.
+			jumpTap = false;
+			game.setDown(Key.JUMP, false);
+		}
 		if (!on(Module.ELYTRA_FLY) || dead || game.screenOpen()) {
 			elytraWantsFly = false;
 			elytraMissed = 0;
@@ -1164,10 +1172,13 @@ public final class Core {
 			if (game.onGround() || ++elytraMissed > 40) {
 				elytraWantsFly = false;
 				elytraMissed = 0;
-			} else if (ticks >= elytraRestartAt) {
+			} else if (ticks >= elytraRestartAt && game.velocity()[1] < -0.2) {
 				elytraRestartAt = ticks + 8;
-				game.startFallFlying();
-				Log.debug("elytra fly: restart fall flying");
+				// A jump key press in the air is the vanilla way to open the elytra: the client itself sends
+				// START_FALL_FLYING together with the jump input, which is what Grim's elytra input check expects.
+				game.setDown(Key.JUMP, true);
+				jumpTap = true;
+				Log.debug("elytra fly: restart fall flying (jump tap)");
 			}
 		}
 		return false;
@@ -1182,10 +1193,56 @@ public final class Core {
 		}
 	}
 
+	// Strict Anti Knockback state: the unit vector of the last knockback impulse and the ticks left to counter it.
+	private double kbX, kbZ, kbOver;
+	private int kbTicks;
+
+	/**
+	 * Strict Anti Knockback never edits the knockback packet: Grim measures the share taken and flags any other
+	 * value (AntiKB, AntiExplosion). Vanilla movement input is part of every Grim prediction, so the module
+	 * presses the movement keys against the impulse instead: holding the opposite direction in the air cancels
+	 * the horizontal knockback the same way a player counter-strafes. Returns true when the counter is armed.
+	 */
+	public boolean counterKnockback(double ix, double iz) {
+		if (!on(Module.ANTI_KB) || !strict() || config.velocityPercent >= 100) return false;
+		double len = Math.hypot(ix, iz);
+		if (len < 0.05) return false;
+		kbX = ix / len;
+		kbZ = iz / len;
+		// Press until the velocity along the impulse has turned around a little, so the player ends up close to
+		// where the knockback caught them instead of drifting with it.
+		kbOver = Math.min(0.1, 0.35 * len);
+		kbTicks = 45;
+		Log.debug("antikb counter ix=" + ix + " iz=" + iz + " over=" + kbOver);
+		return true;
+	}
+
 	private boolean movement() {
 		boolean free = !game.screenOpen() && !dead;
+		int kb = 0;
+		if (free && kbTicks > 0 && on(Module.ANTI_KB)) {
+			double[] v = game.velocity();
+			if (v[0] * kbX + v[2] * kbZ <= -kbOver || --kbTicks <= 0) {
+				Log.debug("antikb counter stop v=" + v[0] + "," + v[2] + " t=" + kbTicks);
+				kbTicks = 0;
+			} else {
+				// Nearest of the eight movement directions to the direction opposite the impulse.
+				double yaw = Math.toRadians(game.yaw());
+				double f = -kbX * -Math.sin(yaw) + -kbZ * Math.cos(yaw);
+				double l = -kbX * Math.cos(yaw) + -kbZ * Math.sin(yaw);
+				if (Math.abs(f) >= 0.4142) kb |= f > 0 ? 1 : 2;
+				if (Math.abs(l) >= 0.4142) kb |= l > 0 ? 4 : 8;
+				if (kb == 0) {
+					if (Math.abs(f) >= Math.abs(l)) kb |= f > 0 ? 1 : 2;
+					else kb |= l > 0 ? 4 : 8;
+				}
+			}
+		}
 		hold(Key.USE, eating);
-		hold(Key.FORWARD, free && on(Module.AUTO_WALK));
+		hold(Key.FORWARD, free && (on(Module.AUTO_WALK) || (kb & 1) != 0));
+		hold(Key.BACK, free && (kb & 2) != 0);
+		hold(Key.LEFT, free && (kb & 4) != 0);
+		hold(Key.RIGHT, free && (kb & 8) != 0);
 		hold(Key.SPRINT, free && on(Module.AUTO_SPRINT) && (on(Module.AUTO_WALK) || game.isDown(Key.FORWARD)));
 		boolean afk = on(Module.ANTI_AFK) && ticks % 600 < 3;
 		// Swim: tap jump on alternate ticks so a normal jump is still possible.
@@ -1390,7 +1447,10 @@ public final class Core {
 					if (water != old) game.selectSlot(water);
 					final int ux = bx, uy = under, uz = bz;
 					aimed(bx + 0.5, under + 1.0, bz + 0.5, () -> {
-						game.useOn(ux, uy, uz, Face.UP, false);
+						// The Use Item packet carries the player rotation and the server turns the player to it before
+						// the raycast, so the aim rotation must be on the player for this call.
+						float[] wa = lookAngles(bx + 0.5, under + 1.0, bz + 0.5);
+						game.useItemAt(wa[0], wa[1], false);
 						game.swingHand(false);
 					});
 					if (water != old) game.selectSlot(old);

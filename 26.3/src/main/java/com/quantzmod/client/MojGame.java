@@ -280,6 +280,7 @@ public class MojGame implements Game {
 	public static final class Aim {
 		public final double x, y, z;
 		final Runnable action;
+		float yaw, pitch;
 
 		Aim(double x, double y, double z, Runnable action) {
 			this.x = x;
@@ -291,6 +292,13 @@ public class MojGame implements Game {
 
 	private final java.util.ArrayDeque<Aim> aims = new java.util.ArrayDeque<>();
 	private Aim armed;
+	private float heldYaw, heldPitch;
+	private boolean heldAim;
+
+	/** The aim rotation of the action that ran this tick: this tick's movement packet must repeat it (BadPacketsJ). */
+	public float[] heldAim() { return heldAim ? new float[]{heldYaw, heldPitch} : null; }
+
+	public void clearHeldAim() { heldAim = false; }
 
 	public boolean aimTogether() { return true; }
 
@@ -306,16 +314,35 @@ public class MojGame implements Game {
 	public Aim peekAim() { return aims.peek(); }
 
 	/** Marks the aim rotation as sent; the action runs right before the movement packet of the next tick. */
-	public void armAim() { armed = aims.poll(); }
+	public void armAim(float yaw, float pitch) {
+		Aim a = aims.peek();
+		if (a != null) {
+			a.yaw = yaw;
+			a.pitch = pitch;
+		}
+		armed = aims.poll();
+	}
 
 	public void runAim() {
 		Aim a = armed;
 		armed = null;
 		if (a == null) return;
+		LocalPlayer p = mc.player;
+		float oy = p.getYRot(), op = p.getXRot();
+		// A Use Item packet carries the player rotation and the server snaps the player to it before the raycast:
+		// put the aim rotation (the one the server already got last tick) on the player for the action.
+		p.setYRot(a.yaw);
+		p.setXRot(a.pitch);
+		heldYaw = a.yaw;
+		heldPitch = a.pitch;
+		heldAim = true;
 		try {
 			a.action.run();
 		} catch (Throwable t) {
 			com.quantzmod.core.Log.error("aim", t);
+		} finally {
+			p.setYRot(oy);
+			p.setXRot(op);
 		}
 	}
 
@@ -338,6 +365,20 @@ public class MojGame implements Game {
 
 	public void useItem(boolean offhand) {
 		mc.gameMode.useItem(me(), offhand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+	}
+
+	public void useItemAt(float yaw, float pitch, boolean offhand) {
+		LocalPlayer p = me();
+		float oy = p.getYRot(), op = p.getXRot();
+		p.setYRot(yaw);
+		p.setXRot(pitch);
+		try {
+			useItem(offhand);
+		} finally {
+			p.setYRot(oy);
+			p.setXRot(op);
+		}
+		com.quantzmod.core.Log.debug("use item at yaw=" + yaw + " pitch=" + pitch + " item=" + item(selectedSlot()).id());
 	}
 
 	public void startFallFlying() {

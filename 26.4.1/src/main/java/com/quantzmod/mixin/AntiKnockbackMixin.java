@@ -28,6 +28,8 @@ public class AntiKnockbackMixin {
 		Minecraft mc = Minecraft.getInstance();
 		if (core == null || mc.player == null || !core.on(Module.ANTI_KB) || packet.id() != mc.player.getId()) return;
 		Vec3 v = packet.movement();
+		// Strict: the packet stays untouched; the movement keys counter the impulse (Grim accepts vanilla input).
+		if (core.counterKnockback(v.x, v.z)) return;
 		double[] keep = core.scaleKnockback(v.x, v.y, v.z);
 		if (keep == null) {
 			ci.cancel();
@@ -45,6 +47,8 @@ public class AntiKnockbackMixin {
 		Minecraft mc = Minecraft.getInstance();
 		if (core == null || mc.player == null || !core.on(Module.ANTI_KB) || packet.id() != mc.player.getId()) return;
 		Vec3 impulse = packet.impulse();
+		// Strict: the packet stays untouched; the movement keys counter the impulse (Grim accepts vanilla input).
+		if (core.counterKnockback(impulse.x, impulse.z)) return;
 		double[] keep = core.scaleKnockback(impulse.x, impulse.y, impulse.z);
 		if (keep == null) {
 			ci.cancel();

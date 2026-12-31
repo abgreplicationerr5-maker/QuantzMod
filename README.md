@@ -34,23 +34,32 @@ the tick after that, right before that tick's movement packet, in the same order
 click. There is at most one movement packet per tick, no extra rotation packet and no repeated
 look: when a queued aim has the same angles as the last one sent, the packet carries the
 position only. The next tick sends your real look again. The visible camera does not snap.
+A Use Item packet carries the player rotation and the server turns the player to it before the
+raycast, so for that one call the aim rotation is put on the player and the next movement
+packet repeats it once, like a vanilla click and movement packet in one tick (`BadPacketsJ`,
+`ElytraInput` and `AimDuplicateLook` stay quiet).
 Relaxed mode and 1.21.11 use the earlier flow (a `ServerboundMovePlayerPacket.Rot` /
 `PlayerMoveC2SPacket.LookAndOnGround` packet before and after the action). `Auto XP` no longer
 holds the Use key.
 
-**Elytra Fly.** Strict: vanilla gravity stays active (`noGravity(false)`), the horizontal speed
-is capped at 1.4 b/t, hovering uses a small glide sink of -0.017 b/t instead of standing still
-in mid-air, Jump rises at 0.5 b/t and Sneak sinks at 0.5 b/t, and `START_FALL_FLYING` (`ServerboundPlayerCommandPacket` / `ClientCommandC2SPacket`) is never
-sent while the server already sees you gliding (a 26.4.x vanilla server stops the flight when a
-gliding player sends it). It is sent again only after the server dropped the flight in mid-air,
-at most once every 8 ticks and only for 40 missed ticks.
+**Elytra Fly.** Strict never writes the velocity: Grim predicts vanilla 26.4.1 glide movement
+from the last movement and the sent rotation, so the glide is played by the vanilla physics
+alone and nothing flags. The glide holds about 1.5 b/t level (it builds up over a few
+seconds), more when looking down and less when looking up. Jump tips the view pitch up
+(3 degrees per tick, limit -60) for a slower, flatter glide and Sneak tips it down (limit
++45) for a faster dive; the mouse steers the yaw. `elytraSpeed` applies to Relaxed mode only.
+When the server drops the flight in mid-air (the player must be falling, vertical speed under
+-0.2) the module taps the jump key for one tick: the vanilla client opens the elytra itself
+and sends `START_FALL_FLYING` together with the jump input, which is what Grim's elytra input
+check expects. The tap repeats at most once every 8 ticks and only for 40 missed ticks.
 Relaxed: zero-gravity directional flight along your look direction at 1.8 b/t (up to 2.5 b/t).
 
 **No Fall.** Strict: no mid-air ground spoofing at all (a 26.4.x server applies the full fall
 distance to any on-ground sync in mid-air). Once `fallDistance` is above 2 blocks and the
 ground is within about 6 blocks below, it places a clutch: with a water bucket in the hotbar
-it aims straight down at the ground block and sends the Use Item packet (the server raycasts
-the water onto the ground block from that look), otherwise with cobwebs it places a cobweb in
+it aims straight down at the ground block and sends the Use Item packet with the aim rotation
+on the player (the packet carries the player rotation, the server turns the player to it and
+raycasts the water onto the ground block), otherwise with cobwebs it places a cobweb in
 the cell above the ground against the ground block. Relaxed: the old behaviour (ground-sync
 once `fallDistance` is above 2.5 blocks).
 
@@ -88,9 +97,16 @@ hop is active, so the server gets `y + 0.0625` with `onGround=false` on tick 1, 
 position packet is sent per tick. `Player Aura` and `Mob Aura` wait for this hop; a manual click
 is left unchanged because the server would drop the crit or kick.
 
-**Anti Knockback.** The new **Velocity %** setting scales the horizontal part of each
-knockback velocity packet by that percentage and always keeps the vertical part at 100 %, so
-the server's knockback prediction stays plausible. At 0 % the packet is cancelled.
+**Anti Knockback.** Strict never edits the knockback packet: Grim measures the share of the
+knockback taken and flags every other value (`AntiKB`, `AntiExplosion`). Instead the module
+presses the movement keys against the impulse: the nearest of the eight movement directions
+to the direction opposite the impulse, for as long as the horizontal speed still goes with
+the impulse and until it has turned around a little (at most 45 ticks). That is an ordinary
+counter-strafe made of vanilla input, which every Grim prediction allows. In the bench the
+TNT hit (impulse -0.56 b/t) moved the player -3.17 blocks without the module and -0.96 blocks
+with it. Vertical knockback is not touched. Relaxed: **Velocity %** scales the horizontal
+part of each knockback packet by that percentage, keeps the vertical part at 100 %, and at
+0 % cancels the packet.
 
 ### 21 more working modules
 
@@ -367,27 +383,40 @@ plus the modules the bench switches on:
 
 | Test | Server-side check | Result | Grim flags |
 | --- | --- | --- | --- |
-| Scaffold | sneak-walk off a bedrock edge over a 3 block pit: obsidian at both bridge cells, player stays at y=-60 | pass (cells AZ+1 and AZ+2) | Simulation x12 (offsets 0.001-0.002) |
-| Elytra Fly | elytra equipped, jump + jump: `FallFlying` true on 4 samples | pass (keeps gliding) | Simulation x100+ (offset about 1.6); measured speed about 40 b/s |
-| No Fall, water | drop from 100 blocks with a water bucket: water at the landing cell, no health lost | fail: no water block placed, health stayed 20.0 | none |
+| Scaffold | sneak-walk off a bedrock edge over a 3 block pit: obsidian at both bridge cells, player stays at y=-60 | pass (cells AZ+1 and AZ+2) | Simulation x16: two 8 tick bursts, offset 0.035 down to 0.001 after each placed block |
+| Elytra Fly | elytra equipped, jump + jump: `FallFlying` true on 4 samples | pass (keeps gliding; speed 9.2 b/s at the start of the glide) | none |
+| No Fall, water | drop from 100 blocks with a water bucket: water at the landing cell, no health lost | pass: water at the landing cell, health 20.0 | none |
 | No Fall, cobweb | drop from 100 blocks with cobwebs: cobweb at the feet cell, no health lost | pass: cobweb placed, health 20.0 | none |
 | Surround | stand still: obsidian at all four side cells; jump switches it off | pass: all four cells, off after the jump, server rotation back at 0,0 | none |
-| Anti Knockback | TNT 1.5 blocks to the side, baseline then 15 %: compare the x displacement | fail: dx -3.17 (baseline -3.17) | AntiExplosion x1, Simulation x15, GroundSpoof x2 |
+| Anti Knockback | TNT 1.5 blocks to the side, baseline then 15 %: compare the x displacement | pass: dx -0.96 against baseline -3.17 (30 %) | Simulation x16: offset up to 0.063 while the counter keys are held |
+
+What changed after the first bench pass:
+- Elytra Fly on Grim: Strict used to write a constant 1.35 b/t velocity, which Grim's
+  `PredictionEngineElytra` cannot predict; it flagged `Simulation` every tick, set the player
+  back and the measured speed rose to about 40 b/s. Strict now plays the vanilla glide only
+  (see Elytra Fly above); the elytra test has no flags. The real 1.35 b/t speed is Relaxed
+  mode only.
+- No Fall water clutch: the Use Item packet carries the player rotation and the server turns
+  the player to it before the raycast, so the aim was lost and the raycast went along the
+  camera. The aim rotation is now on the player for the use (`useItemAt`). Water appears at
+  the landing cell. A first fix flagged `BadPacketsJ` (use item rotation did not match the
+  tick rotation); the movement packet now repeats the aim rotation once, which clears it.
+- Elytra restart: the old code sent `START_FALL_FLYING` itself, also when the player had
+  only just landed, which flagged `ElytraInput` (started gliding without jumping) and a short
+  `Simulation` burst. The restart is now a real one tick jump key tap while falling.
+- Anti Knockback: the 15 % explosion scaling flagged `AntiExplosion` and `Simulation` (Grim
+  measures the share taken). Strict now leaves the packet alone and counter-strafes with the
+  movement keys; the flags are gone and the displacement drops to 30 %.
 
 Open items from this bench:
-- Strict elytra on Grim: Grim's `PredictionEngineElytra` predicts vanilla 26.4.1 gliding
-  (the horizontal speed decays x0.99 per tick and the 26.4.1 glide physics adds the gravity
-  term and the dive boost to the velocity). A constant 1.35 b/t is not predictable, so
-  `Simulation` flags every tick, Grim sets the player back and the measured speed rises to
-  about 40 b/s. This is a documented limitation of Strict elytra on this Grim build.
-- Strict No Fall water clutch: the aim rotation (straight down) and the Use Item packet go
-  out in the right order and nothing flags, but the water block does not appear at the
-  landing cell. The cobweb clutch (block placement against the ground block) works.
-- Anti Knockback on Grim: the scaled explosion knockback is flagged (`AntiExplosion`,
-  `AntiKB`) and the measured displacement did not drop in the last run (`dx -3.17` with and
-  without 15 %), so the 15 % explosion scaling does not hold on this Grim build.
+- The two Simulation bursts above are small horizontal transients (0.054 and 0.063 blocks at
+  most, decaying with ground friction) and are the only flags left in the bench. Every other
+  Grim check stayed quiet (`AntiKB`, `AntiExplosion`, `BadPacketsJ`, `ElytraInput`,
+  `AimDuplicateLook`, `GroundSpoof`, `Timer`).
+- Strict elytra speed is vanilla glide speed (about 1.5 b/t level, building up over a few
+  seconds); `elytraSpeed` only applies to Relaxed mode.
 - Not covered by this bench: Crystal Aura and Player Aura (need a second player or an entity
-  target), Relaxed mode, 1.21.11 and the other versions.
+  target), Relaxed mode, 1.21.11 and the other versions (compile only).
 
 ### Batch 3 live check in Minecraft 26.4.1 (real game)
 

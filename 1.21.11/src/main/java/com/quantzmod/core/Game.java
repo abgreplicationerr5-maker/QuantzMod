@@ -91,6 +91,9 @@ public interface Game {
 	void swingHand(boolean offhand);
 	/** Uses the main hand or offhand item, for silent-aim item throws such as XP bottles. */
 	void useItem(boolean offhand);
+
+	/** Use an item with the given rotation on the player for the Use Item packet (the server raycasts along it). */
+	default void useItemAt(float yaw, float pitch, boolean offhand) { useItem(offhand); }
 	/** Sends the START_FALL_FLYING player command for an elytra re-sync. */
 	void startFallFlying();
 	/** True when no block blocks the line from the eye to this world point. */

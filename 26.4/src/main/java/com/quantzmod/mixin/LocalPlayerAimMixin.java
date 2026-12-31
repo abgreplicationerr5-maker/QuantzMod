@@ -44,9 +44,18 @@ public abstract class LocalPlayerAimMixin {
 		if (aim != null) {
 			double ex = self.getX(), ey = self.getEyeY(), ez = self.getZ();
 			double dx = aim.x - ex, dy = aim.y - ey, dz = aim.z - ez;
+			double hlen = Math.hypot(dx, dz);
 			yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-			pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+			pitch = (float) -Math.toDegrees(Math.atan2(dy, hlen));
 			pitch = Math.max(-90f, Math.min(90f, pitch));
+			// Grim predicts the movement input along the movement packet yaw. While the player moves, the packet
+			// yaw must be the camera yaw (the yaw the client's movement uses). A steep look down (block under the
+			// feet) still lands on the clicked face from the camera yaw, because the ray only drifts hlen sideways.
+			if (hlen < 0.45 && Math.abs(dy) > 1.0) {
+				float camYaw = self.getYRot();
+				double fx = -Math.sin(Math.toRadians(camYaw)), fz = Math.cos(Math.toRadians(camYaw));
+				if (Math.abs(ex + hlen * fx - aim.x) <= 0.45 && Math.abs(ez + hlen * fz - aim.z) <= 0.45) yaw = camYaw;
+			}
 			live = true;
 		} else {
 			// The tick after the action: repeat the aim rotation once, so the rotation follows the Use Item packet

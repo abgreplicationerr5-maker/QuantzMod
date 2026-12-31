@@ -1536,8 +1536,15 @@ public final class Core {
 			} else {
 				// Bridge ahead: the next cell in the direction of travel, about two ticks before the player gets there,
 				// so the block is placed while the server still has the player on the ground.
+				// Look two ticks ahead along the direction of travel. The aim rotation goes out with the next tick's
+				// movement packet, computed from the eye position of that tick; arming one tick earlier keeps the eye
+				// before the target cell, so the aim yaw points forward like the camera instead of backward. Grim
+				// predicts the movement input along the packet yaw, so a backward yaw flags Simulation while walking.
 				double[] v = game.velocity();
-				int nx = (int) Math.floor(game.x() + v[0] * 2.2), nz = (int) Math.floor(game.z() + v[2] * 2.2);
+				double vh = Math.hypot(v[0], v[2]);
+				double step = Math.min(speed / 20.0, 0.5);
+				double lx = vh > 1e-6 ? v[0] / vh : 0, lz = vh > 1e-6 ? v[2] / vh : 0;
+				int nx = (int) Math.floor(game.x() + lx * step * 2.1), nz = (int) Math.floor(game.z() + lz * step * 2.1);
 				if (Math.abs(nx - bx) <= 1 && Math.abs(nz - bz) <= 1 && (nx == bx) != (nz == bz)
 						&& placeAgainst(nx, by, nz, false)) {
 					placed = true;
